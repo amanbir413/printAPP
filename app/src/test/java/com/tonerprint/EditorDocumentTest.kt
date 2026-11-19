@@ -1,9 +1,11 @@
 package com.tonerprint
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.geometry.Offset
 
 class EditorDocumentTest {
     private fun image(id: String, x: Float = 10f) = ImageObject(
@@ -61,10 +63,11 @@ class EditorDocumentTest {
 
     @Test fun cropParametersRemainInsideSourceAndKeepMinimumVisibleArea() {
         val crop = CropRect(left = .92f, top = .9f, right = .2f, bottom = .1f).constrained()
-        assertEquals(.9f, crop.left)
-        assertEquals(1f, crop.right)
+        assertEquals(.92f, crop.left)
+        assertTrue(crop.right > crop.left)
         assertEquals(.9f, crop.top)
-        assertEquals(1f, crop.bottom)
+        assertTrue(crop.bottom > crop.top)
+        assertTrue(crop.right <= 1f && crop.bottom <= 1f)
     }
 
     @Test fun a4LayoutUsesMillimetreCoordinatesIndependentOfPreviewScale() {
@@ -139,4 +142,66 @@ class EditorDocumentTest {
         assertEquals(55f, updated.xMm)
         assertEquals(TextAlignment.Center, updated.alignment)
     }
+
+    @Test fun viewportCoordinateMappingIsReversibleAcrossZoomAndPan() {
+        val points = listOf(Offset(12f, 24f), Offset(105f, 148.5f), Offset(198f, 280f))
+        for (zoom in listOf(.65f, 1f, 1.5f)) {
+            val transform = PageViewportTransform(900f, 1200f, 500f, 707.1429f, 2.5f, zoom, Offset(73f, -41f))
+            points.forEach { point ->
+                val restored = transform.screenToDocument(transform.documentToScreen(point))
+                assertEquals(point.x, restored.x, .0001f)
+                assertEquals(point.y, restored.y, .0001f)
+            }
+        }
+    }
+
+    @Test fun rotatedHitTestingUsesTheObjectLocalRectangle() {
+        val rotated = image("rotated", 60f).copy(xMm = 60f, yMm = 70f, widthMm = 50f, heightMm = 30f, rotationDegrees = 90f)
+        assertEquals(rotated.id, hitTestObject(listOf(rotated), Offset(85f, 85f))?.id)
+        assertEquals(null, hitTestObject(listOf(rotated), Offset(110f, 85f)))
+    }
+
+    @Test fun selectedResizeHandleRemainsTouchableOutsideObjectBounds() {
+        val selected = image("selected", 60f).copy(xMm = 20f, yMm = 30f, widthMm = 40f, heightMm = 30f)
+        assertEquals(selected.id, hitTestResizeHandle(listOf(selected), setOf(selected.id), Offset(61f, 61f), 3f)?.id)
+        assertEquals(null, hitTestResizeHandle(listOf(selected), emptySet(), Offset(61f, 61f), 3f))
+    }
+
+    @Test fun rotationSnapperUsesCardinalAnglesAndHysteresisAcrossZero() {
+        val snapper = RotationSnapper(enterThresholdDegrees = 4f, releaseThresholdDegrees = 7f)
+        assertEquals(0f, snapper.resolve(2f))
+        assertEquals(0f, snapper.snappedAngle!!)
+        assertEquals(0f, snapper.resolve(6f))
+        assertEquals(8f, snapper.resolve(8f))
+        assertEquals(null, snapper.snappedAngle)
+        assertEquals(0f, snapper.resolve(358f))
+        assertEquals(90f, snapper.resolve(87f))
+        assertEquals(180f, snapper.resolve(177f))
+        assertEquals(270f, snapper.resolve(272f))
+    }
+
+    @Test fun cropPixelBoundsUseOriginalImageDimensionsAndCropKeepsTheNewAspectRatio() {
+        val original = image("wide").copy(sourceWidth = 4000, sourceHeight = 3000)
+        val crop = CropRect(.1f, .2f, .8f, .9f)
+        val bounds = crop.pixelBounds(original.sourceWidth, original.sourceHeight)
+        assertEquals(CropPixelBounds(400, 600, 3200, 2700), bounds)
+        val cropped = EditorCommands.cropImage(original, crop)
+        assertEquals(bounds.aspectRatio, cropped.widthMm / cropped.heightMm, .0001f)
+        assertEquals(CropRect(), EditorCommands.cropImage(cropped, CropRect()).crop)
+        assertEquals(original.sourceWidth.toFloat() / original.sourceHeight, EditorCommands.cropImage(cropped, CropRect()).widthMm / EditorCommands.cropImage(cropped, CropRect()).heightMm, .0001f)
+    }
+
+    @Test fun cropHandleDragPreservesLockedAspectAndFreeAspectAllowsIndependentEdges() {
+        val initial = CropRect(.1f, .1f, .7f, .7f)
+        val aspect = cropWidthAspectForTest(initial, 1200, 800)
+        val locked = resizeCrop(initial, CropResizeHandle.BottomRight, .12f, .03f, 1200, 800, false, aspect)
+        assertEquals(aspect, cropWidthAspectForTest(locked, 1200, 800), .002f)
+        val free = resizeCrop(initial, CropResizeHandle.BottomRight, .12f, .03f, 1200, 800, true, aspect)
+        assertNotEquals(aspect, cropWidthAspectForTest(free, 1200, 800), .01f)
+        val moved = resizeCrop(initial, CropResizeHandle.Move, .2f, -.05f, 1200, 800, true, aspect)
+        assertEquals(.3f, moved.left, .001f)
+        assertEquals(.05f, moved.top, .001f)
+    }
+
+    private fun cropWidthAspectForTest(crop: CropRect, width: Int, height: Int) = crop.pixelBounds(width, height).aspectRatio
 }

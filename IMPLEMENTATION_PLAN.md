@@ -65,10 +65,14 @@ Primary references checked on 2026-11-19:
 
 ## Limitations of this foundation
 
-Milestone 2 editing state is session-only: app process death discards page/object arrangements. Imported image files are private app files and currently lack project-driven garbage collection. Crop edges are adjusted through sliders with a live crop outline, rather than direct draggable edge handles. Group alignment currently includes left alignment; distribution and other alignment presets are not implemented. PDF export and printing remain later milestones. On-device rendering uses Android's renderer and may reject password-protected or unsupported PDFs. The PDF import path also lacks a large-file quota and cache cleanup policy.
+Milestone 2 editing state is session-only: app process death discards page/object arrangements. Imported image files are private app files and currently lack project-driven garbage collection. Group alignment currently includes left alignment; distribution and other alignment presets are not implemented. PDF export and printing remain later milestones. On-device rendering uses Android's renderer and may reject password-protected or unsupported PDFs. The PDF import path also lacks a large-file quota and cache cleanup policy.
 
 ## Milestone 2 verification
 
-- `.\gradlew.bat testDebugUnitTest`: passed; eight JVM tests cover undo/redo, per-page object storage, crop constraints, A4 coordinates, duplicate/delete/rotate/layer order, group alignment/scale, and text edits.
-- `.\gradlew.bat assembleDebug`: passed.
+- Root cause: pointer input was attached to a visual node whose position, size, and rotation changed during the gesture. Pointer coordinates shifted coordinate frames as each update recomposed, while previous pointer samples belonged to the old frame. This transform feedback produced unstable deltas and visible vibration.
+- Gesture input now runs on a stable, untransformed viewport overlay. Pointer positions are converted into document millimetres using the viewport transform, and object state remains document-relative. Transform updates do not reload the source bitmap. One history snapshot is recorded when a gesture completes.
+- Rotation snapping covers 0°, 90°, 180°, and 270° with a 4° entry threshold, 7° release threshold, and temporary page alignment guide. Existing explicit rotation actions remain available.
+- Crop preview preserves source aspect ratio with fit behavior. Eight handles move or resize the crop; aspect locking is enabled by default, with `Enable Free Aspect Ratio` for independent dimensions. Crop math uses original-source pixel bounds and updates layout dimensions proportionally to the cropped aspect ratio while retaining original source data.
 - Emulator and connected-device tests are not run. Physical-device interaction testing is delegated to the user.
+
+Verification run: `.\gradlew.bat testDebugUnitTest` passed (14 tests, 0 failures); `.\gradlew.bat assembleDebug` passed. APK: `app/build/outputs/apk/debug/app-debug.apk`.

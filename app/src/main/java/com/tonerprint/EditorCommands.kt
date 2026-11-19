@@ -4,6 +4,24 @@ import java.util.UUID
 
 /** User-level editing operations; each command is one undoable document change. */
 internal object EditorCommands {
+    fun cropImage(image: ImageObject, crop: CropRect): ImageObject {
+        val normalized = crop.constrained()
+        val bounds = normalized.pixelBounds(image.sourceWidth, image.sourceHeight)
+        val aspect = bounds.aspectRatio.coerceAtLeast(.001f)
+        var width = image.widthMm
+        var height = width / aspect
+        val fit = minOf(1f, A4_WIDTH_MM / width.coerceAtLeast(.001f), A4_HEIGHT_MM / height.coerceAtLeast(.001f))
+        width *= fit
+        height *= fit
+        return image.copy(
+            crop = normalized,
+            xMm = image.xMm.coerceIn(0f, (A4_WIDTH_MM - width).coerceAtLeast(0f)),
+            yMm = image.yMm.coerceIn(0f, (A4_HEIGHT_MM - height).coerceAtLeast(0f)),
+            widthMm = width,
+            heightMm = height,
+        )
+    }
+
     fun rotate(document: EditorDocument, pageIndex: Int, selectedIds: Collection<String>, degrees: Float = 90f) {
         mutateSelected(document, pageIndex, selectedIds) { it.withBounds(rotation = it.rotationDegrees + degrees) }
     }

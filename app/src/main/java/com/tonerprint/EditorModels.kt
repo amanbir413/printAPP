@@ -1,16 +1,33 @@
 package com.tonerprint
 
 import java.util.UUID
+import kotlin.math.roundToInt
 
 const val A4_WIDTH_MM = 210f
 const val A4_HEIGHT_MM = 297f
 
 data class CropRect(val left: Float = 0f, val top: Float = 0f, val right: Float = 1f, val bottom: Float = 1f) {
     fun constrained(): CropRect {
-        val l = left.coerceIn(0f, .9f)
-        val t = top.coerceIn(0f, .9f)
-        return CropRect(l, t, right.coerceIn(l + .1f, 1f), bottom.coerceIn(t + .1f, 1f))
+        val l = left.coerceIn(0f, .999f)
+        val t = top.coerceIn(0f, .999f)
+        return CropRect(l, t, right.coerceIn(l + .001f, 1f), bottom.coerceIn(t + .001f, 1f))
     }
+
+    fun pixelBounds(sourceWidth: Int, sourceHeight: Int): CropPixelBounds {
+        require(sourceWidth > 0 && sourceHeight > 0)
+        val crop = constrained()
+        val l = (crop.left * sourceWidth).roundToInt().coerceIn(0, sourceWidth - 1)
+        val t = (crop.top * sourceHeight).roundToInt().coerceIn(0, sourceHeight - 1)
+        val r = (crop.right * sourceWidth).roundToInt().coerceIn(l + 1, sourceWidth)
+        val b = (crop.bottom * sourceHeight).roundToInt().coerceIn(t + 1, sourceHeight)
+        return CropPixelBounds(l, t, r, b)
+    }
+}
+
+data class CropPixelBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width get() = right - left
+    val height get() = bottom - top
+    val aspectRatio get() = width.toFloat() / height
 }
 
 sealed interface EditableObject {

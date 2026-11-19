@@ -1,6 +1,6 @@
 # TonerPrint
 
-Native Android PDF workspace built with Kotlin and Jetpack Compose. The project currently implements the Milestone 1 foundation: an A4 page workspace, offline PDF import and rendering, page navigation, blank-page insertion/deletion, and printable-margin guides.
+Native Android PDF workspace built with Kotlin and Jetpack Compose. Milestones 1 and 2 provide an A4 workspace, offline PDF import and rendering, page navigation, image and text layout objects, crop/transform tools, multi-selection, and undo/redo.
 
 ## Build
 
@@ -14,6 +14,12 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Current scope
 
-Imported PDF pages are rendered as fixed background pages. Rendering uses Android's `PdfRenderer` and runs off the UI thread. The app requests only the selected PDF through Android's Storage Access Framework; it has no network permission, account requirement, analytics, or cloud processing.
+Imported PDF pages are rendered as fixed background pages. Rendering uses Android's `PdfRenderer` off the UI thread. Images are imported through Android Photo Picker or Storage Access Framework and copied into private app storage. Image and text geometry uses A4 millimetres; image source files are retained and crop rectangles are stored separately. Undo/redo stores document metadata snapshots, not bitmap copies.
 
-Image editing, document export, editable project persistence, and guided duplex printing have not been implemented yet. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the milestone checklist and architectural decisions.
+PDF export, editable project persistence, and guided duplex printing have not been implemented yet. Image-object edits currently live in the running session and are not yet saved as an editable project. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the milestone checklist and remaining limitations.
+
+## Milestone 2 verification
+
+- `.\gradlew.bat testDebugUnitTest` — passed (8 JVM unit tests).
+- `.\gradlew.bat assembleDebug` — passed.
+- Physical-device interaction checks are left to the user. Emulator tests are skipped per the development instruction.

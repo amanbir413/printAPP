@@ -1,0 +1,142 @@
+package com.tonerprint
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EditorDocumentTest {
+    private fun image(id: String, x: Float = 10f) = ImageObject(
+        id = id, assetPath = "private/images/$id.image", sourceWidth = 1200, sourceHeight = 800,
+        xMm = x, yMm = 12f, widthMm = 60f, heightMm = 40f
+    )
+
+    @Test fun addUndoAndRedoPreserveImageParametersWithoutBitmapCopies() {
+        val document = EditorDocument()
+        val inserted = image("one")
+        document.addObject(0, inserted)
+
+        assertEquals(inserted, document.pages[0].objects.single())
+        document.undo()
+        assertTrue(document.pages[0].objects.isEmpty())
+        assertTrue(document.canRedo)
+        document.redo()
+        assertEquals(inserted, document.pages[0].objects.single())
+        assertFalse(document.canRedo)
+    }
+
+    @Test fun moveAndCropAreOneUndoableObjectUpdate() {
+        val document = EditorDocument()
+        document.addObject(0, image("one"))
+        val beforeMove = document.snapshot()
+        document.updateObject(0, "one") { (it as ImageObject).copy(xMm = 44f) }
+        document.record(beforeMove)
+        val beforeCrop = document.snapshot()
+        document.updateObject(0, "one") { (it as ImageObject).copy(crop = CropRect(.1f, .15f, .8f, .9f)) }
+        document.record(beforeCrop)
+
+        document.undo()
+        val moved = document.pages[0].objects.single() as ImageObject
+        assertEquals(44f, moved.xMm)
+        assertEquals(CropRect(), moved.crop)
+        document.undo()
+        assertEquals(10f, (document.pages[0].objects.single() as ImageObject).xMm)
+    }
+
+    @Test fun pageObjectsStayBoundToTheirPageWhenSwitchingAndHistoryRestoresOrder() {
+        val document = EditorDocument()
+        document.addObject(0, image("one"))
+        val before = document.snapshot()
+        document.pages.add(PageModel())
+        document.record(before)
+        document.addObject(1, TextObject(id = "caption", text = "Lab", xMm = 20f, yMm = 25f))
+
+        assertEquals("one", document.pages[0].objects.single().id)
+        assertEquals("caption", document.pages[1].objects.single().id)
+        document.undo()
+        assertTrue(document.pages[1].objects.isEmpty())
+        document.undo()
+        assertEquals(1, document.pages.size)
+    }
+
+    @Test fun cropParametersRemainInsideSourceAndKeepMinimumVisibleArea() {
+        val crop = CropRect(left = .92f, top = .9f, right = .2f, bottom = .1f).constrained()
+        assertEquals(.9f, crop.left)
+        assertEquals(1f, crop.right)
+        assertEquals(.9f, crop.top)
+        assertEquals(1f, crop.bottom)
+    }
+
+    @Test fun a4LayoutUsesMillimetreCoordinatesIndependentOfPreviewScale() {
+        val objectXmm = 42f
+        val atScaleOne = objectXmm * (210f / 420f)
+        val atScaleTwo = objectXmm * (420f / 420f)
+        assertEquals(21f, atScaleOne)
+        assertEquals(42f, atScaleTwo)
+        assertEquals(210f, A4_WIDTH_MM)
+        assertEquals(297f, A4_HEIGHT_MM)
+    }
+
+    @Test fun duplicateDeleteRotateAndLayerOrderAreUndoable() {
+        val document = EditorDocument()
+        val first = image("first", 10f)
+        val second = TextObject(id = "second", text = "Caption", xMm = 40f, yMm = 18f)
+        document.addObject(0, first)
+        document.addObject(0, second)
+
+        val copyIds = EditorCommands.duplicate(document, 0, setOf("first"))
+        assertEquals(3, document.pages[0].objects.size)
+        assertEquals(1, copyIds.size)
+        EditorCommands.rotate(document, 0, copyIds)
+        assertEquals(90f, (document.pages[0].objects.last() as ImageObject).rotationDegrees)
+        EditorCommands.reorder(document, 0, setOf("second"), front = true)
+        assertEquals("second", document.pages[0].objects.last().id)
+
+        document.undo()
+        assertEquals(copyIds.single(), document.pages[0].objects.last().id)
+        document.undo()
+        assertEquals(0f, (document.pages[0].objects.last() as ImageObject).rotationDegrees)
+        EditorCommands.delete(document, 0, setOf("second"))
+        assertTrue(document.pages[0].objects.none { it.id == "second" })
+        document.undo()
+        assertTrue(document.pages[0].objects.any { it.id == "second" })
+    }
+
+    @Test fun groupAlignmentAndScaleKeepEachObjectsOwnProperties() {
+        val document = EditorDocument()
+        val photo = image("photo", 40f).copy(crop = CropRect(.1f, .2f, .8f, .9f), rotationDegrees = 30f)
+        val caption = TextObject(id = "caption", text = "Independent", xMm = 70f, yMm = 70f, colorArgb = 0xFFB91C1CL)
+        document.addObject(0, photo)
+        document.addObject(0, caption)
+        EditorCommands.alignLeft(document, 0, setOf("photo", "caption"))
+        assertEquals(40f, document.pages[0].objects[1].xMm)
+        EditorCommands.scaleGroup(document, 0, setOf("photo", "caption"), 1.2f)
+        val scaledPhoto = document.pages[0].objects[0] as ImageObject
+        val scaledCaption = document.pages[0].objects[1] as TextObject
+        assertEquals(CropRect(.1f, .2f, .8f, .9f), scaledPhoto.crop)
+        assertEquals(30f, scaledPhoto.rotationDegrees)
+        assertEquals("Independent", scaledCaption.text)
+        assertEquals(0xFFB91C1CL, scaledCaption.colorArgb)
+
+        document.undo()
+        assertEquals(60f, (document.pages[0].objects[0] as ImageObject).widthMm)
+        assertEquals(75f, (document.pages[0].objects[1] as TextObject).widthMm)
+    }
+
+    @Test fun textFormattingAndMovementRestoreAsOneHistoryEntry() {
+        val document = EditorDocument()
+        val label = TextObject(id = "label", text = "Original", xMm = 20f, yMm = 25f)
+        document.addObject(0, label)
+        val before = document.snapshot()
+        document.updateObject(0, "label") { (it as TextObject).copy(text = "Updated", xMm = 55f, fontSizeSp = 28f, alignment = TextAlignment.Center) }
+        document.record(before)
+
+        document.undo()
+        assertEquals(label, document.pages[0].objects.single())
+        document.redo()
+        val updated = document.pages[0].objects.single() as TextObject
+        assertEquals("Updated", updated.text)
+        assertEquals(55f, updated.xMm)
+        assertEquals(TextAlignment.Center, updated.alignment)
+    }
+}

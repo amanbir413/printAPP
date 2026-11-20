@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private var sourcePdf: File? = null
     private var selectedPage by mutableIntStateOf(0)
     private var rendered by mutableStateOf<Bitmap?>(null)
+    private var renderedPageIndex by mutableIntStateOf(-1)
     private var message by mutableStateOf<String?>(null)
     private var showMargins by mutableStateOf(true)
 
@@ -84,12 +85,13 @@ class MainActivity : ComponentActivity() {
                     if (uris.isNotEmpty()) importImages(uris)
                 }
                 EditorScreen(
-                    document = document, selectedPage = selectedPage, preview = rendered,
+                    document = document, selectedPage = selectedPage, preview = rendered, renderedPageIndex = renderedPageIndex,
                     showMargins = showMargins, message = message,
                     onImportPdf = { importPdf.launch(arrayOf("application/pdf")) },
                     onPickGallery = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onPickFiles = { imageFiles.launch(arrayOf("image/*")) },
                     onSelectPage = { selectPage(it) },
+                    onDetectText = { index, bitmap, composition -> detectTextForPage(index, bitmap, composition) },
                     onPrevious = { if (selectedPage > 0) selectPage(selectedPage - 1) },
                     onNext = { if (selectedPage < document.pages.lastIndex) selectPage(selectedPage + 1) },
                     onAddPage = {
@@ -145,9 +147,33 @@ class MainActivity : ComponentActivity() {
         val file = sourcePdf
         val sourcePage = document.pages.getOrNull(index)?.sourcePage
         lifecycleScope.launch {
-            rendered = if (file == null || sourcePage == null) null else try {
-                withContext(Dispatchers.IO) { PdfPageStore.render(file, sourcePage) }
+            if (file == null || sourcePage == null) {
+                rendered = null
+                renderedPageIndex = index
+                return@launch
+            }
+            rendered = try {
+                val bitmap = withContext(Dispatchers.IO) { PdfPageStore.render(file, sourcePage) }
+                if (index != selectedPage) return@launch
+                renderedPageIndex = index
+                bitmap
             } catch (e: Exception) { message = "Page preview failed: ${e.message}"; null }
+        }
+    }
+
+    private fun detectTextForPage(index: Int, bitmap: Bitmap, composition: Bitmap) {
+        val file = sourcePdf ?: return
+        val sourcePage = document.pages.getOrNull(index)?.sourcePage ?: return
+        if (document.pages.getOrNull(index)?.textDetectionAttempted != false) return
+        document.updatePage(index) { it.copy(textDetectionAttempted = true, textDetectionComplete = false, textDetectionFailed = false) }
+        lifecycleScope.launch {
+            try {
+                val regions = withContext(Dispatchers.Default) { PdfPageStore.detectText(file, sourcePage, bitmap, composition) }
+                document.updatePage(index) { it.copy(detectedTextRegions = regions, textDetectionComplete = true, textDetectionFailed = false) }
+            } catch (error: Exception) {
+                document.updatePage(index) { it.copy(textDetectionComplete = true, textDetectionFailed = true) }
+                message = "Text detection could not complete. Image-only protection needs manual text masks."
+            }
         }
     }
 
@@ -199,13 +225,19 @@ private fun TonerPrintTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun EditorScreen(
-    document: EditorDocument, selectedPage: Int, preview: Bitmap?, showMargins: Boolean, message: String?,
+    document: EditorDocument, selectedPage: Int, preview: Bitmap?, renderedPageIndex: Int, showMargins: Boolean, message: String?,
     onImportPdf: () -> Unit, onPickGallery: () -> Unit, onPickFiles: () -> Unit,
-    onSelectPage: (Int) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
+    onSelectPage: (Int) -> Unit, onDetectText: (Int, Bitmap, Bitmap) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onAddPage: () -> Unit, onDeletePage: () -> Unit, onMargins: () -> Unit, onClearMessage: () -> Unit
 ) {
     var showImageSource by remember { mutableStateOf(false) }
     var selectMode by remember { mutableStateOf(false) }
+    var regionMode by remember { mutableStateOf(false) }
+    var protectMode by remember { mutableStateOf(false) }
+    var adjustmentTarget by remember { mutableStateOf<ProcessingTarget?>(null) }
+    var adjustmentImageId by remember { mutableStateOf<String?>(null) }
+    val selectedRegionIds = remember { mutableStateListOf<String>() }
+    val draftRegion = remember { mutableStateOf<ProcessingRegion?>(null) }
     val zoomState = remember { mutableFloatStateOf(1f) }
     var zoom by zoomState
     val panState = remember { mutableStateOf(Offset.Zero) }
@@ -219,6 +251,27 @@ private fun EditorScreen(
     val page = document.pages.getOrNull(selectedPage) ?: PageModel()
     val chosen = page.objects.filter { it.id in selectedIds }
     val oneImage = chosen.singleOrNull() as? ImageObject
+    val selectedRegions = page.regions.filter { it.id in selectedRegionIds }
+    val processedBackground by produceState(preview, preview, page) {
+        value = if (page.pageProcessing != null || page.regionProcessing.isNotEmpty()) ProcessingPreviewRenderer.renderProcessed(preview, page)
+        else preview
+    }
+    val adjustmentPreview by produceState<Bitmap?>(null, preview, page, adjustmentTarget) {
+        value = if (adjustmentTarget == null || adjustmentTarget == ProcessingTarget.Image) null else ProcessingPreviewRenderer.render(preview, page)
+    }
+    LaunchedEffect(selectedPage, page.sourcePage, page.textDetectionAttempted, page.objects, preview, renderedPageIndex) {
+        if (page.sourcePage == null && page.objects.isNotEmpty() && renderedPageIndex == selectedPage && !page.textDetectionAttempted) {
+            document.updatePage(selectedPage) { it.copy(textDetectionAttempted = true) }
+            runCatching {
+                val composition = ProcessingPreviewRenderer.render(preview, page, includeObjectProcessing = false)
+                TextProtectionDetector.fromRaster(composition)
+            }.onSuccess { regions -> document.updatePage(selectedPage) { it.copy(detectedTextRegions = regions, textDetectionComplete = true) } }
+                .onFailure { document.updatePage(selectedPage) { it.copy(textDetectionComplete = true, textDetectionFailed = true) } }
+        } else if (page.sourcePage != null && preview != null && renderedPageIndex == selectedPage && !page.textDetectionAttempted) {
+            val composition = ProcessingPreviewRenderer.render(preview, page, includeObjectProcessing = false)
+            onDetectText(selectedPage, preview, composition)
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
@@ -232,19 +285,27 @@ private fun EditorScreen(
                 IconButton(onClick = onMargins) { Icon(Icons.Default.CropFree, "Toggle printable margins") }
                 IconButton(onClick = onImportPdf) { Icon(Icons.Default.FolderOpen, "Import PDF") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                listOf("Pages", "Images", "Adjust · soon", "Select", "Print · soon").forEachIndexed { index, label ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                listOf("Pages", "Images", "Full page", "Regions", "Protect text", "Select", "Print · soon").forEachIndexed { index, label -> item {
                     Surface(color = if (index == 0) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(18.dp), modifier = Modifier.weight(1f)) {
+                        shape = RoundedCornerShape(18.dp), modifier = Modifier.clickable {
+                            when (label) {
+                                "Full page" -> { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null; regionMode = false; protectMode = false }
+                                "Regions" -> { regionMode = !regionMode; protectMode = false; selectMode = false }
+                                "Protect text" -> { protectMode = !protectMode; regionMode = false; selectMode = false }
+                                "Select" -> selectMode = !selectMode
+                            }
+                        }) {
                         Text(label, Modifier.padding(vertical = 8.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
                             color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f))
                     }
-                }
+                } }
             }
 
             if (selectedIds.isNotEmpty()) {
                 ObjectToolbar(
                     image = oneImage, selectedCount = selectedIds.size,
+                    onAdjust = { oneImage?.let { adjustmentImageId = it.id; adjustmentTarget = ProcessingTarget.Image } },
                     onCrop = { oneImage?.let { showCropDialog = it } },
                     onRotate = { EditorCommands.rotate(document, selectedPage, selectedIds) },
                     onDuplicate = {
@@ -259,6 +320,23 @@ private fun EditorScreen(
                     onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f) },
                     onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f) }
                 )
+            }
+            if (selectedRegions.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SmallTool("Adjust ${selectedRegions.size} regions", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.Regions; adjustmentImageId = null })
+                    SmallTool("Delete regions", Icons.Default.DeleteOutline, {
+                        EditorCommands.deleteRegions(document, selectedPage, selectedRegionIds.toList())
+                        selectedRegionIds.clear()
+                    })
+                    SmallTool("Clear all", Icons.Default.ClearAll, {
+                        if (page.regions.isNotEmpty()) {
+                            val before = document.snapshot()
+                            document.updatePage(selectedPage) { it.copy(regions = emptyList(), regionProcessing = emptyMap()) }
+                            document.record(before)
+                        }
+                        selectedRegionIds.clear()
+                    })
+                }
             }
 
             Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -280,11 +358,11 @@ private fun EditorScreen(
                         .clip(RoundedCornerShape(2.dp)).background(Color.White),
                     contentAlignment = Alignment.TopStart
                 ) {
-                    PageBackground(preview, showMargins, Modifier.fillMaxSize())
-                    page.objects.forEach { obj ->
-                        EditableObjectItem(
-                            obj = obj, selected = obj.id in selectedIds, scaleDpPerMm = scaleDpPerMm
-                        )
+                    PageBackground(processedBackground, showMargins, Modifier.fillMaxSize())
+                    if (page.pageProcessing == null && page.regionProcessing.isEmpty()) {
+                        page.objects.forEach { obj ->
+                            EditableObjectItem(obj = obj, selected = obj.id in selectedIds, scaleDpPerMm = scaleDpPerMm)
+                        }
                     }
                     if (showMargins) {
                         Canvas(Modifier.fillMaxSize()) {
@@ -292,10 +370,41 @@ private fun EditorScreen(
                             drawRect(Color(0x55808A9C), Offset(x, y), androidx.compose.ui.geometry.Size(size.width - x * 2, size.height - y * 2), style = Stroke(1.dp.toPx()))
                         }
                     }
+                    Canvas(Modifier.fillMaxSize()) {
+                        if (adjustmentTarget == ProcessingTarget.FullPage) {
+                            drawRect(Color(0x105A90FF), Offset.Zero, size)
+                            drawRect(Color(0xFF5A90FF), Offset.Zero, size, style = Stroke(2.dp.toPx()))
+                        }
+                        fun rect(left: Float, top: Float, right: Float, bottom: Float) = androidx.compose.ui.geometry.Offset(left * scaleDpPerMm.dp.toPx(), top * scaleDpPerMm.dp.toPx()) to androidx.compose.ui.geometry.Size((right - left) * scaleDpPerMm.dp.toPx(), (bottom - top) * scaleDpPerMm.dp.toPx())
+                        page.regions.forEach { region ->
+                            val color = if (region.id in selectedRegionIds) Color(0xFF39D4CB) else Color(0xFFFFC857)
+                            val (at, size) = rect(region.leftMm, region.topMm, region.rightMm, region.bottomMm)
+                            drawRect(color, at, size, style = Stroke(if (region.id in selectedRegionIds) 2.dp.toPx() else 1.dp.toPx()))
+                            if (region.id in selectedRegionIds) listOf(at, at + Offset(size.width, 0f), at + Offset(0f, size.height), at + Offset(size.width, size.height)).forEach { drawCircle(Color.White, 5.dp.toPx(), it) }
+                        }
+                        val masks = page.detectedTextRegions.filterNot { it.id in page.excludedDetectedTextIds }.map { it.bounds } + page.protectedTextRegions
+                        masks.forEach { mask ->
+                            drawRect(Color(0x663ECF8E), Offset(mask.left * size.width, mask.top * size.height), androidx.compose.ui.geometry.Size((mask.right - mask.left) * size.width, (mask.bottom - mask.top) * size.height), style = Stroke(1.5.dp.toPx()))
+                        }
+                        draftRegion.value?.let { draft ->
+                            val at = Offset(draft.leftMm * scaleDpPerMm.dp.toPx(), draft.topMm * scaleDpPerMm.dp.toPx())
+                            val size = androidx.compose.ui.geometry.Size((draft.rightMm - draft.leftMm) * scaleDpPerMm.dp.toPx(), (draft.bottomMm - draft.topMm) * scaleDpPerMm.dp.toPx())
+                            drawRect(Color(0xFF39D4CB), at, size, style = Stroke(2.dp.toPx()))
+                        }
+                        if (page.pageProcessing != null || page.regionProcessing.isNotEmpty()) {
+                            page.objects.filter { it.id in selectedIds }.forEach { obj ->
+                                val at = Offset(obj.xMm * scaleDpPerMm.dp.toPx(), obj.yMm * scaleDpPerMm.dp.toPx())
+                                val size = androidx.compose.ui.geometry.Size(obj.widthMm * scaleDpPerMm.dp.toPx(), obj.heightMm * scaleDpPerMm.dp.toPx())
+                                drawRect(Color(0xFFB6C7FF), at, size, style = Stroke(2.dp.toPx()))
+                            }
+                        }
+                    }
                 }
                 Box(
                     Modifier.matchParentSize().editorPointerInput(
                         document = document, pageIndex = selectedPage, selectMode = selectMode,
+                        regionMode = regionMode, protectMode = protectMode,
+                        selectedRegionIds = selectedRegionIds, draftRegion = draftRegion,
                         selectedIds = selectedIds, zoomState = zoomState, panState = panState,
                         snapGuideState = snapGuideState, pageWidthDp = pageWidth, pageHeightDp = pageHeight
                     )
@@ -336,19 +445,34 @@ private fun EditorScreen(
                 }
             }
 
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                ActionButton("Image", Icons.Default.AddPhotoAlternate, { showImageSource = true })
-                ActionButton("Add text", Icons.Default.TextFields, {
+            LazyRow(Modifier.fillMaxWidth().height(56.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                item { ActionButton("Image", Icons.Default.AddPhotoAlternate, { showImageSource = true }) }
+                item { ActionButton("Add text", Icons.Default.TextFields, {
                     val obj = TextObject(text = "Tap to edit", xMm = 30f, yMm = 35f)
                     document.addObject(selectedPage, obj)
                     selectedIds.clear(); selectedIds.add(obj.id)
                     showTextDialog = obj
-                })
-                ActionButton("Crop", Icons.Default.Crop, { oneImage?.let { showCropDialog = it } }, enabled = oneImage != null)
-                ActionButton(if (selectMode) "Select on" else "Select", Icons.Default.SelectAll, { selectMode = !selectMode; if (!selectMode) selectedIds.clear() })
-                ActionButton("Add page", Icons.Default.NoteAdd, onAddPage)
-                ActionButton("Delete page", Icons.Default.DeleteOutline, onDeletePage, enabled = document.pages.size > 1)
+                }) }
+                item { ActionButton("Crop", Icons.Default.Crop, { oneImage?.let { showCropDialog = it } }, enabled = oneImage != null) }
+                item { ActionButton(if (regionMode) "Region on" else "Regions", Icons.Default.CropFree, { regionMode = !regionMode; protectMode = false; selectMode = false; if (!regionMode) selectedRegionIds.clear() }) }
+                item { ActionButton(if (protectMode) "Protect on" else "Protect", Icons.Default.Shield, { protectMode = !protectMode; regionMode = false; selectMode = false }) }
+                item { ActionButton("Full page", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null; regionMode = false; protectMode = false }) }
+                item { ActionButton("Select", Icons.Default.SelectAll, { selectMode = !selectMode; if (!selectMode) selectedIds.clear() }) }
+                item { ActionButton("Add page", Icons.Default.NoteAdd, onAddPage) }
+                item { ActionButton("Delete page", Icons.Default.DeleteOutline, onDeletePage, enabled = document.pages.size > 1) }
             }
+            if (regionMode) Text("Drag to add a processing rectangle. Drag an edge/handle to resize or drag inside to move; select multiple areas to process together.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            if (regionMode) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                SmallTool("Preset 60 × 45 mm", Icons.Default.PhotoSizeSelectLarge) {
+                    val region = ProcessingRegion(leftMm = 75f, topMm = 70f, rightMm = 135f, bottomMm = 115f)
+                    EditorCommands.addRegion(document, selectedPage, region); selectedRegionIds.add(region.id)
+                }
+                SmallTool("Half A4", Icons.Default.CropDin) {
+                    val region = ProcessingRegion(leftMm = 0f, topMm = 0f, rightMm = 105f, bottomMm = 148.5f)
+                    EditorCommands.addRegion(document, selectedPage, region); selectedRegionIds.add(region.id)
+                }
+            }
+            if (protectMode) Text("Drag over text to add a protected area. Detected text masks are shown in green and remain unchanged in Image Only mode.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             if (selectMode) Text("Multi-select: tap objects, then drag or pinch any selected object to transform the group.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             if (message != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
@@ -375,6 +499,72 @@ private fun EditorScreen(
             document.record(before)
             showCropDialog = null
         })
+    }
+    adjustmentTarget?.let { target ->
+        val image = if (target == ProcessingTarget.Image) page.objects.firstOrNull { it.id == adjustmentImageId } as? ImageObject else null
+        val targetLabel = when (target) {
+            ProcessingTarget.Image -> "Selected image"
+            ProcessingTarget.Regions -> "${selectedRegionIds.size} selected regions"
+            ProcessingTarget.FullPage -> "Full page"
+        }
+        val initialParameters = when (target) {
+            ProcessingTarget.Image -> image?.processing ?: ProcessingParameters()
+            ProcessingTarget.Regions -> selectedRegionIds.firstNotNullOfOrNull { page.regionProcessing[it] } ?: ProcessingParameters(imageOnly = true)
+            ProcessingTarget.FullPage -> page.pageProcessing ?: ProcessingParameters(imageOnly = true)
+        }
+        val objectTextMasks = page.objects.filterIsInstance<TextObject>().map {
+            NormalizedRect(it.xMm / A4_WIDTH_MM, it.yMm / A4_HEIGHT_MM, (it.xMm + it.widthMm) / A4_WIDTH_MM, (it.yMm + it.heightMm) / A4_HEIGHT_MM).constrained()
+        }
+        val notice = if (target != ProcessingTarget.Image && (page.sourcePage != null || page.objects.isNotEmpty())) {
+            if (!page.textDetectionComplete) "Text detection is still running. Review the preview before applying Image Only."
+            else if (page.textDetectionFailed) "Automatic text detection failed. Add manual masks or choose Full Page mode."
+            else if (page.detectedTextRegions.isEmpty()) "No text regions were detected. Scanned pages can be missed; draw manual masks before applying Image Only."
+            else "${page.detectedTextRegions.size} text areas detected. Review the green masks; OCR may miss text or include nearby image details."
+        } else null
+        ProcessingPanelDialog(
+            targetLabel = targetLabel, preview = if (target == ProcessingTarget.Image) null else adjustmentPreview, imageAssetPath = image?.assetPath,
+            initial = initialParameters, initialOpacity = image?.opacityPercent ?: 100,
+            regions = if (target == ProcessingTarget.Regions) selectedRegions.map { it.normalized() } else emptyList(),
+            protectedRegions = if (target == ProcessingTarget.Image) emptyList() else objectTextMasks,
+            detectedRegions = if (target == ProcessingTarget.Image) image?.detectedTextRegions.orEmpty() else page.detectedTextRegions,
+            excludedDetectedIds = if (target == ProcessingTarget.Image) image?.excludedDetectedTextIds.orEmpty() else page.excludedDetectedTextIds,
+            manualRegions = if (target == ProcessingTarget.Image) image?.protectedTextRegions.orEmpty() else page.protectedTextRegions,
+            allowApplyAllPages = applyToAllPagesAllowed(target), textProtectionNotice = notice,
+            onDismiss = { adjustmentTarget = null },
+            onApply = { params, opacity, applyAll, reset, manualMasks, excludedIds, detected ->
+                val before = document.snapshot()
+                val finalManual = if (reset) emptyList() else manualMasks
+                val finalExcluded = if (reset) emptySet() else excludedIds
+                when (target) {
+                    ProcessingTarget.Image -> if (image != null) {
+                        document.updateObject(selectedPage, image.id) { (it as ImageObject).copy(
+                            processing = if (reset) ProcessingParameters() else params,
+                            opacityPercent = if (reset) 100 else opacity,
+                            detectedTextRegions = if (reset) emptyList() else detected,
+                            excludedDetectedTextIds = finalExcluded,
+                            protectedTextRegions = finalManual,
+                        ) }
+                    }
+                    ProcessingTarget.Regions -> document.updatePage(selectedPage) { model ->
+                        val next = if (reset) model.regionProcessing - selectedRegionIds.toSet() else model.regionProcessing + selectedRegionIds.associateWith { params }
+                        model.copy(regionProcessing = next, protectedTextRegions = finalManual, excludedDetectedTextIds = finalExcluded)
+                    }
+                    ProcessingTarget.FullPage -> {
+                        val targets = if (applyAll) document.pages.indices.toList() else listOf(selectedPage)
+                        targets.forEach { index ->
+                            document.updatePage(index) { model -> model.copy(
+                                pageProcessing = if (reset) null else params,
+                                regionProcessing = if (reset && applyAll) emptyMap() else model.regionProcessing,
+                                protectedTextRegions = if (index == selectedPage) finalManual else model.protectedTextRegions,
+                                excludedDetectedTextIds = if (index == selectedPage) finalExcluded else model.excludedDetectedTextIds,
+                            ) }
+                        }
+                    }
+                }
+                if (before != document.snapshot()) document.record(before)
+                adjustmentTarget = null
+            }
+        )
     }
     showTextDialog?.let { text ->
         TextEditorDialog(text, onCancel = { showTextDialog = null }, onApply = { updated ->
@@ -410,8 +600,14 @@ private fun EditableObjectItem(obj: EditableObject, selected: Boolean, scaleDpPe
     ) {
         when (obj) {
             is ImageObject -> {
-                val bitmap by produceState<Bitmap?>(initialValue = null, key1 = obj.assetPath) {
-                    value = withContext(Dispatchers.IO) { ImageAssetStore.decodeForPreview(obj.assetPath) }
+                val bitmap by produceState<Bitmap?>(initialValue = null, key1 = listOf(obj.assetPath, obj.processing, obj.detectedTextRegions, obj.excludedDetectedTextIds, obj.protectedTextRegions)) {
+                    val original = withContext(Dispatchers.IO) { ImageAssetStore.decodeForPreview(obj.assetPath) }
+                    value = if (original == null || obj.processing == ProcessingParameters()) original
+                    else ImageProcessingEngine.processBitmap(
+                        original, obj.processing,
+                        protected = if (obj.processing.imageOnly) obj.detectedTextRegions.filterNot { it.id in obj.excludedDetectedTextIds }.map { it.bounds } + obj.protectedTextRegions else emptyList(),
+                        maxDimension = 1800
+                    )
                 }
                 if (bitmap != null) {
                     val crop = obj.crop.pixelBounds(obj.sourceWidth, obj.sourceHeight)
@@ -420,7 +616,7 @@ private fun EditableObjectItem(obj: EditableObject, selected: Boolean, scaleDpPe
                     val right = (crop.right.toFloat() * bitmap!!.width / obj.sourceWidth).roundToInt()
                     val bottom = (crop.bottom.toFloat() * bitmap!!.height / obj.sourceHeight).roundToInt()
                     Canvas(Modifier.fillMaxSize()) {
-                        drawImage(bitmap!!.asImageBitmap(), srcOffset = IntOffset(left, top), srcSize = IntSize((right - left).coerceAtLeast(1), (bottom - top).coerceAtLeast(1)), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
+                        drawImage(bitmap!!.asImageBitmap(), srcOffset = IntOffset(left, top), srcSize = IntSize((right - left).coerceAtLeast(1), (bottom - top).coerceAtLeast(1)), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = obj.opacityPercent.coerceIn(0, 100) / 100f, filterQuality = FilterQuality.Medium)
                     }
                 } else Box(Modifier.fillMaxSize().background(Color.LightGray))
             }
@@ -437,13 +633,17 @@ private fun Modifier.editorPointerInput(
     document: EditorDocument,
     pageIndex: Int,
     selectMode: Boolean,
+    regionMode: Boolean,
+    protectMode: Boolean,
+    selectedRegionIds: SnapshotStateList<String>,
+    draftRegion: MutableState<ProcessingRegion?>,
     selectedIds: SnapshotStateList<String>,
     zoomState: MutableFloatState,
     panState: MutableState<Offset>,
     snapGuideState: MutableState<Float?>,
     pageWidthDp: Float,
     pageHeightDp: Float,
-): Modifier = pointerInput(document, pageIndex, selectMode, pageWidthDp, pageHeightDp) {
+): Modifier = pointerInput(document, pageIndex, selectMode, regionMode, protectMode, pageWidthDp, pageHeightDp) {
     val densityScale = density
     val pageScale = pageWidthDp / A4_WIDTH_MM
     awaitEachGesture {
@@ -457,6 +657,47 @@ private fun Modifier.editorPointerInput(
         if (firstPagePoint.x !in 0f..A4_WIDTH_MM || firstPagePoint.y !in 0f..A4_HEIGHT_MM) return@awaitEachGesture
 
         val startPage = document.pages.getOrNull(pageIndex) ?: return@awaitEachGesture
+        if (regionMode || protectMode) {
+            val before = document.snapshot()
+            val radiusMm = 18f / (densityScale * pageScale * gestureZoom)
+            val hit = if (regionMode) hitTestRegion(startPage.regions, selectedRegionIds.toSet(), firstPagePoint, radiusMm) else null
+            var lastPagePoint = firstPagePoint
+            var changed = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val current = event.changes.firstOrNull { it.id == down.id }
+                if (current != null) lastPagePoint = viewport.screenToDocument(current.position)
+                if (hit != null && current != null && current.pressed) {
+                    val updated = resizeRegion(hit.region, hit.handle, lastPagePoint - firstPagePoint)
+                    document.updatePage(pageIndex) { model -> model.copy(regions = model.regions.map { if (it.id == hit.region.id) updated else it }) }
+                    changed = changed || (lastPagePoint - firstPagePoint).getDistance() > .02f
+                } else if (hit == null && current != null && current.pressed) {
+                    draftRegion.value = regionFromPoints(firstPagePoint, lastPagePoint)
+                    changed = changed || (lastPagePoint - firstPagePoint).getDistance() > .5f
+                }
+                event.changes.forEach { it.consume() }
+                if (event.changes.none { it.pressed }) break
+            }
+            draftRegion.value = null
+            if (hit == null && changed) {
+                val region = regionFromPoints(firstPagePoint, lastPagePoint)
+                if (protectMode) {
+                    val beforeCount = document.pages[pageIndex].protectedTextRegions.size
+                    document.updatePage(pageIndex) { model -> model.copy(protectedTextRegions = model.protectedTextRegions + region.normalized()) }
+                    if (document.pages[pageIndex].protectedTextRegions.size > beforeCount) document.record(before)
+                } else {
+                    document.updatePage(pageIndex) { it.copy(regions = it.regions + region) }
+                    document.record(before)
+                    selectedRegionIds.clear(); selectedRegionIds.add(region.id)
+                }
+            } else if (hit != null && changed) {
+                document.record(before)
+                if (hit.region.id !in selectedRegionIds) selectedRegionIds.add(hit.region.id)
+            } else if (hit != null && regionMode) {
+                if (hit.region.id in selectedRegionIds) selectedRegionIds.remove(hit.region.id) else selectedRegionIds.add(hit.region.id)
+            }
+            return@awaitEachGesture
+        }
         val selectedAtStart = selectedIds.toSet()
         val handleRadiusMm = 22f / (densityScale * pageScale * gestureZoom)
         val resizeHandleHit = hitTestResizeHandle(startPage.objects, selectedAtStart, firstPagePoint, handleRadiusMm)
@@ -577,14 +818,17 @@ private fun Modifier.editorPointerInput(
 
 @Composable
 private fun ObjectToolbar(
-    image: ImageObject?, selectedCount: Int, onCrop: () -> Unit, onRotate: () -> Unit,
+    image: ImageObject?, selectedCount: Int, onAdjust: () -> Unit, onCrop: () -> Unit, onRotate: () -> Unit,
     onDuplicate: () -> Unit, onDelete: () -> Unit, onFront: () -> Unit, onBack: () -> Unit,
     onAlign: () -> Unit, onEditText: () -> Unit, onGroupEnlarge: () -> Unit, onGroupShrink: () -> Unit
 ) {
     LazyRow(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         item { SmallTool("Duplicate", Icons.Default.ContentCopy, onDuplicate) }
         item { SmallTool("Rotate", Icons.Default.RotateRight, onRotate) }
-        if (image != null) item { SmallTool("Crop", Icons.Default.Crop, onCrop) }
+        if (image != null) {
+            item { SmallTool("Adjust", Icons.Default.Tune, onAdjust) }
+            item { SmallTool("Crop", Icons.Default.Crop, onCrop) }
+        }
         if (selectedCount == 1) item { SmallTool("Edit text", Icons.Default.Edit, onEditText) }
         if (selectedCount > 1) {
             item { SmallTool("Align left", Icons.Default.AlignHorizontalLeft, onAlign) }

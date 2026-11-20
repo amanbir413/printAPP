@@ -52,6 +52,57 @@ fun hitTestObject(objects: List<EditableObject>, pointMm: Offset): EditableObjec
     local.x in 0f..obj.widthMm && local.y in 0f..obj.heightMm
 }
 
+fun regionFromPoints(first: Offset, last: Offset): ProcessingRegion {
+    val left = minOf(first.x, last.x).coerceIn(0f, A4_WIDTH_MM - 1f)
+    val top = minOf(first.y, last.y).coerceIn(0f, A4_HEIGHT_MM - 1f)
+    val right = maxOf(first.x, last.x).coerceIn(left + 1f, A4_WIDTH_MM)
+    val bottom = maxOf(first.y, last.y).coerceIn(top + 1f, A4_HEIGHT_MM)
+    return ProcessingRegion(leftMm = left, topMm = top, rightMm = right, bottomMm = bottom)
+}
+
+fun moveRegion(region: ProcessingRegion, deltaMm: Offset): ProcessingRegion {
+    val width = region.rightMm - region.leftMm
+    val height = region.bottomMm - region.topMm
+    val left = (region.leftMm + deltaMm.x).coerceIn(0f, A4_WIDTH_MM - width)
+    val top = (region.topMm + deltaMm.y).coerceIn(0f, A4_HEIGHT_MM - height)
+    return region.copy(leftMm = left, topMm = top, rightMm = left + width, bottomMm = top + height)
+}
+
+enum class RegionHandle { Move, Left, Top, Right, Bottom, TopLeft, TopRight, BottomLeft, BottomRight }
+data class RegionHit(val region: ProcessingRegion, val handle: RegionHandle)
+
+fun hitTestRegion(regions: List<ProcessingRegion>, selectedIds: Set<String>, pointMm: Offset, radiusMm: Float): RegionHit? {
+    for (region in regions.sortedByDescending { it.id in selectedIds }) {
+        val left = region.leftMm; val top = region.topMm; val right = region.rightMm; val bottom = region.bottomMm
+        val candidates = listOf(
+            Offset(left, top) to RegionHandle.TopLeft, Offset(right, top) to RegionHandle.TopRight,
+            Offset(left, bottom) to RegionHandle.BottomLeft, Offset(right, bottom) to RegionHandle.BottomRight,
+            Offset(left, (top + bottom) / 2f) to RegionHandle.Left, Offset(right, (top + bottom) / 2f) to RegionHandle.Right,
+            Offset((left + right) / 2f, top) to RegionHandle.Top, Offset((left + right) / 2f, bottom) to RegionHandle.Bottom,
+        )
+        candidates.minByOrNull { (pointMm - it.first).getDistance() }?.let { (point, handle) ->
+            if ((pointMm - point).getDistance() <= radiusMm) return RegionHit(region, handle)
+        }
+        if (pointMm.x in left..right && pointMm.y in top..bottom) return RegionHit(region, RegionHandle.Move)
+    }
+    return null
+}
+
+fun resizeRegion(region: ProcessingRegion, handle: RegionHandle, delta: Offset): ProcessingRegion {
+    if (handle == RegionHandle.Move) return moveRegion(region, delta)
+    val minSize = 1f
+    var left = region.leftMm; var top = region.topMm; var right = region.rightMm; var bottom = region.bottomMm
+    if (handle in setOf(RegionHandle.Left, RegionHandle.TopLeft, RegionHandle.BottomLeft)) left = (left + delta.x).coerceIn(0f, right - minSize)
+    if (handle in setOf(RegionHandle.Right, RegionHandle.TopRight, RegionHandle.BottomRight)) right = (right + delta.x).coerceIn(left + minSize, A4_WIDTH_MM)
+    if (handle in setOf(RegionHandle.Top, RegionHandle.TopLeft, RegionHandle.TopRight)) top = (top + delta.y).coerceIn(0f, bottom - minSize)
+    if (handle in setOf(RegionHandle.Bottom, RegionHandle.BottomLeft, RegionHandle.BottomRight)) bottom = (bottom + delta.y).coerceIn(top + minSize, A4_HEIGHT_MM)
+    return region.copy(leftMm = left, topMm = top, rightMm = right, bottomMm = bottom)
+}
+
+fun applyToAllPagesAllowed(target: ProcessingTarget): Boolean = target == ProcessingTarget.FullPage
+
+enum class ProcessingTarget { Image, Regions, FullPage }
+
 fun hitTestResizeHandle(objects: List<EditableObject>, selectedIds: Set<String>, pointMm: Offset, radiusMm: Float): EditableObject? =
     objects.asReversed().firstOrNull { obj ->
         if (obj.id !in selectedIds) return@firstOrNull false

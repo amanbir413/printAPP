@@ -167,6 +167,38 @@ class EditorDocumentTest {
         assertEquals(null, hitTestResizeHandle(listOf(selected), emptySet(), Offset(61f, 61f), 3f))
     }
 
+    @Test fun fullPageProcessingAppliesIndependentlyToEachPageAndUndoRestoresParameters() {
+        val document = EditorDocument()
+        document.pages[0] = PageModel(sourcePage = 0)
+        document.pages += PageModel(sourcePage = 1)
+        document.applyPageProcessingForTest(0, ProcessingParameters(darknessPercent = 45, imageOnly = true), applyAll = true)
+        assertEquals(2, document.pages.size)
+        assertEquals(0, document.pages[0].sourcePage)
+        assertEquals(1, document.pages[1].sourcePage)
+        assertEquals(45, document.pages[0].pageProcessing?.darknessPercent)
+        assertEquals(45, document.pages[1].pageProcessing?.darknessPercent)
+        document.undo()
+        assertEquals(null, document.pages[0].pageProcessing)
+        assertEquals(null, document.pages[1].pageProcessing)
+    }
+
+    @Test fun regionPresetsAreDocumentRelativeAndHandlesEditOnlyTheSelectedRegion() {
+        val first = ProcessingRegion(leftMm = 0f, topMm = 0f, rightMm = 60f, bottomMm = 45f)
+        val second = ProcessingRegion(leftMm = 100f, topMm = 180f, rightMm = 160f, bottomMm = 225f)
+        assertEquals(first.id, hitTestRegion(listOf(first, second), emptySet(), Offset(30f, 22f), 5f)?.region?.id)
+        assertEquals(RegionHandle.Right, hitTestRegion(listOf(first), setOf(first.id), Offset(60f, 22f), 3f)?.handle)
+        val resized = resizeRegion(first, RegionHandle.Right, Offset(12f, 0f))
+        assertEquals(72f, resized.rightMm)
+        assertEquals(second, moveRegion(second, Offset(0f, 0f)))
+        val drawn = regionFromPoints(Offset(21f, 21f), Offset(20f, 20f))
+        assertEquals(20f, drawn.leftMm); assertEquals(20f, drawn.topMm)
+        assertEquals(21f, drawn.rightMm); assertEquals(21f, drawn.bottomMm)
+    }
+
+    private fun EditorDocument.applyPageProcessingForTest(index: Int, params: ProcessingParameters, applyAll: Boolean) {
+        EditorCommands.applyPageProcessing(this, index, params, applyAll)
+    }
+
     @Test fun rotationSnapperUsesCardinalAnglesAndHysteresisAcrossZero() {
         val snapper = RotationSnapper(enterThresholdDegrees = 4f, releaseThresholdDegrees = 7f)
         assertEquals(0f, snapper.resolve(2f))

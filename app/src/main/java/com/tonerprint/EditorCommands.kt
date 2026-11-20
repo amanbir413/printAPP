@@ -4,6 +4,59 @@ import java.util.UUID
 
 /** User-level editing operations; each command is one undoable document change. */
 internal object EditorCommands {
+    fun applyPageProcessing(document: EditorDocument, pageIndex: Int, parameters: ProcessingParameters, applyAllPages: Boolean = false) {
+        if (applyAllPages && !applyToAllPagesAllowed(ProcessingTarget.FullPage)) return
+        val targets = if (applyAllPages) document.pages.indices.toList() else listOf(pageIndex)
+        if (targets.isEmpty()) return
+        val before = document.snapshot()
+        targets.forEach { index -> document.updatePage(index) { it.copy(pageProcessing = parameters) } }
+        document.record(before)
+    }
+
+    fun applyRegionProcessing(document: EditorDocument, pageIndex: Int, regionIds: Collection<String>, parameters: ProcessingParameters) {
+        if (regionIds.isEmpty()) return
+        val page = document.pages.getOrNull(pageIndex) ?: return
+        val validIds = page.regions.map { it.id }.filter { it in regionIds }.toSet()
+        if (validIds.isEmpty()) return
+        val before = document.snapshot()
+        document.updatePage(pageIndex) { current ->
+            current.copy(regionProcessing = current.regionProcessing + validIds.associateWith { parameters })
+        }
+        document.record(before)
+    }
+
+    fun addRegion(document: EditorDocument, pageIndex: Int, region: ProcessingRegion) {
+        val before = document.snapshot()
+        document.updatePage(pageIndex) { it.copy(regions = it.regions + region) }
+        document.record(before)
+    }
+
+    fun deleteRegions(document: EditorDocument, pageIndex: Int, regionIds: Collection<String>) {
+        val page = document.pages.getOrNull(pageIndex) ?: return
+        if (page.regions.none { it.id in regionIds }) return
+        val before = document.snapshot()
+        document.updatePage(pageIndex) { current ->
+            current.copy(regions = current.regions.filterNot { it.id in regionIds }, regionProcessing = current.regionProcessing - regionIds.toSet())
+        }
+        document.record(before)
+    }
+
+    fun resetPageProcessing(document: EditorDocument, pageIndex: Int) {
+        val page = document.pages.getOrNull(pageIndex) ?: return
+        if (page.pageProcessing == null && page.regionProcessing.isEmpty()) return
+        val before = document.snapshot()
+        document.updatePage(pageIndex) { it.copy(pageProcessing = null, regionProcessing = emptyMap()) }
+        document.record(before)
+    }
+
+    fun resetRegionProcessing(document: EditorDocument, pageIndex: Int, regionIds: Collection<String>) {
+        val page = document.pages.getOrNull(pageIndex) ?: return
+        if (regionIds.none { it in page.regionProcessing }) return
+        val before = document.snapshot()
+        document.updatePage(pageIndex) { it.copy(regionProcessing = it.regionProcessing - regionIds.toSet()) }
+        document.record(before)
+    }
+
     fun cropImage(image: ImageObject, crop: CropRect): ImageObject {
         val normalized = crop.constrained()
         val bounds = normalized.pixelBounds(image.sourceWidth, image.sourceHeight)

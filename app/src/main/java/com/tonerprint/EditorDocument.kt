@@ -80,9 +80,17 @@ fun createPdfObjectPages(sourcePath: String, pageDimensions: List<Pair<Int, Int>
     require(pageDimensions.isNotEmpty()) { "This PDF has no pages." }
     return pageDimensions.mapIndexed { pageIndex, (sourceWidth, sourceHeight) ->
         require(sourceWidth > 0 && sourceHeight > 0) { "PDF page ${pageIndex + 1} has invalid dimensions." }
-        val scale = minOf(180f / sourceWidth, 240f / sourceHeight)
-        val width = sourceWidth * scale
-        val height = sourceHeight * scale
+        val sourceAspect = sourceWidth.toDouble() / sourceHeight
+        val portraitA4Aspect = A4_WIDTH_MM.toDouble() / A4_HEIGHT_MM
+        val landscapeA4Aspect = A4_HEIGHT_MM.toDouble() / A4_WIDTH_MM
+        val (width, height) = when {
+            kotlin.math.abs(sourceAspect - portraitA4Aspect) < 0.002 -> A4_WIDTH_MM to A4_HEIGHT_MM
+            kotlin.math.abs(sourceAspect - landscapeA4Aspect) < 0.002 -> A4_HEIGHT_MM to A4_WIDTH_MM
+            else -> {
+                val scale = minOf(A4_WIDTH_MM / sourceWidth, A4_HEIGHT_MM / sourceHeight)
+                sourceWidth * scale to sourceHeight * scale
+            }
+        }
         PageModel(objects = listOf(ImageObject(
             assetPath = sourcePath,
             sourceWidth = sourceWidth,

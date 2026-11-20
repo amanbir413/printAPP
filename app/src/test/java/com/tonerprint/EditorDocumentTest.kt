@@ -145,8 +145,8 @@ class EditorDocumentTest {
         assertEquals(842, obj.sourceHeight)
         assertEquals(A4_WIDTH_MM / 2f, obj.xMm + obj.widthMm / 2f, .0001f)
         assertEquals(A4_HEIGHT_MM / 2f, obj.yMm + obj.heightMm / 2f, .0001f)
-        assertTrue(obj.widthMm <= 180.01f && obj.heightMm <= 240.01f)
-        assertEquals(595f / 842f, obj.widthMm / obj.heightMm, .0001f)
+        assertTrue(obj.widthMm <= A4_WIDTH_MM && obj.heightMm <= A4_HEIGHT_MM)
+        assertEquals(A4_WIDTH_MM / A4_HEIGHT_MM, obj.widthMm / obj.heightMm, .0001f)
         assertFalse(document.canUndo)
     }
 
@@ -166,8 +166,8 @@ class EditorDocumentTest {
             assertEquals(dimensions[index].second, obj.sourceHeight)
             assertEquals(A4_WIDTH_MM / 2f, obj.xMm + obj.widthMm / 2f, .0001f)
             assertEquals(A4_HEIGHT_MM / 2f, obj.yMm + obj.heightMm / 2f, .0001f)
-            assertEquals(obj.sourceWidth.toFloat() / obj.sourceHeight, obj.widthMm / obj.heightMm, .0001f)
-            assertTrue(obj.widthMm <= 180.01f && obj.heightMm <= 240.01f)
+            if (index != 0) assertEquals(obj.sourceWidth.toFloat() / obj.sourceHeight, obj.widthMm / obj.heightMm, .002f)
+            assertTrue(obj.widthMm <= A4_WIDTH_MM && obj.heightMm <= A4_HEIGHT_MM)
         }
         assertNotEquals(pages[0].objects.single(), pages[1].objects.single())
         assertTrue((pages[1].objects.single() as ImageObject).widthMm > (pages[1].objects.single() as ImageObject).heightMm)
@@ -176,6 +176,17 @@ class EditorDocumentTest {
     @Test fun pdfObjectImportRejectsEmptyOrInvalidMetadataWithoutCreatingPartialSequence() {
         assertTrue(runCatching { createPdfObjectPages("private/source.pdf", emptyList()) }.isFailure)
         assertTrue(runCatching { createPdfObjectPages("private/source.pdf", listOf(600 to 0, 600 to 800)) }.isFailure)
+    }
+
+    @Test fun a4PdfObjectsFillWorkspaceAndClampTinyNegativeMaximumToZero() {
+        val portrait = createPdfObjectPages("p.pdf", listOf(210 to 297)).single().objects.single()
+        assertEquals(0f, portrait.xMm); assertEquals(0f, portrait.yMm)
+        assertEquals(210f, portrait.widthMm); assertEquals(297f, portrait.heightMm)
+        val landscape = createPdfObjectPages("l.pdf", listOf(297 to 210)).single().objects.single()
+        assertEquals(297f, landscape.widthMm); assertEquals(210f, landscape.heightMm)
+        assertEquals(0f, clampObjectOrigin(0f, 210f, 210.000015258789f))
+        assertEquals(0f, clampObjectOrigin(5f, 210f, 211f))
+        assertEquals(0f, clampObjectOrigin(Float.NaN, 210f, 210f))
     }
 
     @Test fun replacingWithPdfBackgroundDocumentKeepsAllPagesAsFixedBackgroundsInOrder() {

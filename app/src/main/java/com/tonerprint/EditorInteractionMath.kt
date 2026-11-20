@@ -56,6 +56,15 @@ fun objectLocalPositionMm(obj: EditableObject, pointMm: Offset): Offset {
     return Offset(localX, localY)
 }
 
+/** Clamps an object's origin without constructing an invalid range when it fills or exceeds the page. */
+fun clampObjectOrigin(positionMm: Float, pageExtentMm: Float, objectExtentMm: Float): Float {
+    require(pageExtentMm.isFinite() && pageExtentMm >= 0f)
+    require(objectExtentMm.isFinite() && objectExtentMm >= 0f)
+    if (!positionMm.isFinite()) return 0f
+    val maximum = (pageExtentMm - objectExtentMm).coerceAtLeast(0f)
+    return positionMm.coerceIn(0f, maximum)
+}
+
 fun hitTestObject(objects: List<EditableObject>, pointMm: Offset): EditableObject? = objects.asReversed().firstOrNull { obj ->
     val local = objectLocalPositionMm(obj, pointMm)
     local.x in 0f..obj.widthMm && local.y in 0f..obj.heightMm

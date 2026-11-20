@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 document.replaceWithPdf(count, displayName)
                 selectedPage = 0
                 renderPage()
-                message = "Imported $count pages. Original pages stay as fixed backgrounds."
+                message = null
             } catch (e: Exception) {
                 imported?.takeIf { it != sourcePdf }?.delete()
                 message = "Could not import PDF: ${e.message ?: "unsupported or damaged file"}"
@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                 previousSource?.delete()
                 selectedPage = 0
                 rendered = null
-                message = "Imported all ${dimensions.size} PDF pages as editable objects on separate A4 pages."
+                message = null
             } catch (error: Exception) {
                 imported?.takeIf { it != sourcePdf && document.pages.none { page -> page.objects.any { obj -> (obj as? ImageObject)?.assetPath == it.absolutePath } } }?.delete()
                 message = "Could not import PDF pages as objects: ${error.message ?: "unsupported or damaged file"}"
@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
-            message = if (imported.isEmpty()) "No supported images were imported." else "Added ${imported.size} image${if (imported.size == 1) "" else "s"} to page ${targetPage + 1}."
+            message = if (imported.isEmpty()) "No supported images were imported." else null
         }
     }
 
@@ -279,69 +279,13 @@ private fun EditorScreen(
                 }
                 IconButton(onClick = { if (document.canUndo) { document.undo(); selectedIds.clear() } }, enabled = document.canUndo) { Icon(Icons.Default.Undo, "Undo") }
                 IconButton(onClick = { if (document.canRedo) { document.redo(); selectedIds.clear() } }, enabled = document.canRedo) { Icon(Icons.Default.Redo, "Redo") }
-                IconButton(onClick = onMargins) { Icon(Icons.Default.CropFree, "Toggle printable margins") }
+                IconButton(onClick = onMargins) { Icon(Icons.Default.Fullscreen, "Fullscreen and printable margins") }
                 IconButton(onClick = { showPdfImportOptions = true }) { Icon(Icons.Default.FolderOpen, "PDF options") }
-            }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                listOf("Pages", "Images", "Full page", "Regions", "Select", "Print · soon").forEachIndexed { index, label -> item {
-                    Surface(color = if (index == 0) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(18.dp), modifier = Modifier.clickable {
-                            when (label) {
-                                "Full page" -> { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null; regionMode = false }
-                                "Regions" -> { regionMode = !regionMode; selectMode = false }
-                                "Select" -> selectMode = !selectMode
-                            }
-                        }) {
-                        Text(label, Modifier.padding(vertical = 8.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
-                            color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f))
-                    }
-                } }
-            }
-
-            if (selectedIds.isNotEmpty()) {
-                ObjectToolbar(
-                    image = oneImage, selectedCount = selectedIds.size,
-                    onAdjust = { oneImage?.let { adjustmentImageId = it.id; adjustmentTarget = ProcessingTarget.Image } },
-                    onCrop = { oneImage?.let { showCropDialog = it } },
-                    onRotate = { EditorCommands.rotate(document, selectedPage, selectedIds) },
-                    onDuplicate = {
-                        val copies = EditorCommands.duplicate(document, selectedPage, selectedIds)
-                        if (copies.isNotEmpty()) { selectedIds.clear(); selectedIds.addAll(copies) }
-                    },
-                    onDelete = { EditorCommands.delete(document, selectedPage, selectedIds); selectedIds.clear() },
-                    onFront = { EditorCommands.reorder(document, selectedPage, selectedIds, front = true) },
-                    onBack = { EditorCommands.reorder(document, selectedPage, selectedIds, front = false) },
-                    onAlign = { EditorCommands.alignLeft(document, selectedPage, selectedIds) },
-                    onEditText = { chosen.filterIsInstance<TextObject>().singleOrNull()?.let { showTextDialog = it } },
-                    onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f) },
-                    onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f) }
-                )
-            }
-            if (selectedRegions.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallTool("Adjust ${selectedRegions.size} regions", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.Regions; adjustmentImageId = null })
-                    SmallTool("Delete regions", Icons.Default.DeleteOutline, {
-                        EditorCommands.deleteRegions(document, selectedPage, selectedRegionIds.toList())
-                        selectedRegionIds.clear()
-                    })
-                    SmallTool("Clear all", Icons.Default.ClearAll, {
-                        if (page.regions.isNotEmpty()) {
-                            val before = document.snapshot()
-                            document.updatePage(selectedPage) { it.copy(regions = emptyList(), regionProcessing = emptyMap()) }
-                            document.record(before)
-                        }
-                        selectedRegionIds.clear()
-                    })
-                }
-            }
-
-            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("A4 · Fit to workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {}) { Icon(Icons.Default.Print, "Print · soon") }
             }
 
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
+                Modifier.weight(1f).fillMaxWidth().aspectRatio(A4_WIDTH_MM / A4_HEIGHT_MM).clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
                 contentAlignment = Alignment.Center
             ) {
                 val fittedPage = fitA4PageToWorkspace(maxWidth.value, maxHeight.value)
@@ -349,8 +293,7 @@ private fun EditorScreen(
                 val pageHeight = fittedPage.heightDp
                 val scaleDpPerMm = fittedPage.dpPerMm
                 Box(
-                    Modifier.width(pageWidth.dp).height(pageHeight.dp)
-                        .clip(RoundedCornerShape(2.dp)).background(Color.White),
+                    Modifier.width(pageWidth.dp).height(pageHeight.dp).background(Color.White),
                     contentAlignment = Alignment.TopStart
                 ) {
                     PageBackground(processedBackground, showMargins, Modifier.fillMaxSize())
@@ -402,29 +345,40 @@ private fun EditorScreen(
                         Text("Aligned · ${normalizeDegrees(snapGuideAngle!!).toInt()}°", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = .96f), shape = RoundedCornerShape(24.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                            IconButton(onClick = onPrevious, enabled = selectedPage > 0) { Icon(Icons.Default.ChevronLeft, "Previous page") }
-                            Text("${selectedPage + 1} / ${document.pages.size}", style = MaterialTheme.typography.labelLarge)
-                            IconButton(onClick = onNext, enabled = selectedPage < document.pages.lastIndex) { Icon(Icons.Default.ChevronRight, "Next page") }
+            }
+
+            LazyRow(Modifier.fillMaxWidth().height(42.dp).padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                itemsIndexed(document.pages) { index, _ ->
+                    Surface(color = if (selectedPage == index) MaterialTheme.colorScheme.primary.copy(alpha = .26f) else MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(6.dp), modifier = Modifier.widthIn(min = 38.dp).fillMaxHeight().clickable { onSelectPage(index); selectedIds.clear() }) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                            Text("${index + 1}", style = MaterialTheme.typography.labelLarge,
+                                color = if (selectedPage == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
             }
 
-            LazyRow(Modifier.fillMaxWidth().height(88.dp).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                itemsIndexed(document.pages) { index, model ->
-                    Surface(color = if (selectedPage == index) MaterialTheme.colorScheme.primary.copy(alpha = .24f) else MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp), modifier = Modifier.width(54.dp).fillMaxHeight().clickable { onSelectPage(index); selectedIds.clear() }) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(if (model.sourcePage == null) Icons.Default.Description else Icons.Default.PictureAsPdf, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${index + 1}", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                }
+            Box(Modifier.fillMaxWidth().height(54.dp), contentAlignment = Alignment.CenterStart) {
+            if (selectedIds.isNotEmpty()) ObjectToolbar(
+                image = oneImage, selectedCount = selectedIds.size,
+                onAdjust = { oneImage?.let { adjustmentImageId = it.id; adjustmentTarget = ProcessingTarget.Image } },
+                onCrop = { oneImage?.let { showCropDialog = it } },
+                onRotate = { EditorCommands.rotate(document, selectedPage, selectedIds) },
+                onDuplicate = { val copies = EditorCommands.duplicate(document, selectedPage, selectedIds); if (copies.isNotEmpty()) { selectedIds.clear(); selectedIds.addAll(copies) } },
+                onDelete = { EditorCommands.delete(document, selectedPage, selectedIds); selectedIds.clear() },
+                onFront = { EditorCommands.reorder(document, selectedPage, selectedIds, front = true) },
+                onBack = { EditorCommands.reorder(document, selectedPage, selectedIds, front = false) },
+                onAlign = { EditorCommands.alignLeft(document, selectedPage, selectedIds) },
+                onEditText = { chosen.filterIsInstance<TextObject>().singleOrNull()?.let { showTextDialog = it } },
+                onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f) },
+                onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f) }
+            )
+            else if (selectedRegions.isNotEmpty()) LazyRow(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                item { SmallTool("Adjust ${selectedRegions.size} regions", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.Regions; adjustmentImageId = null }) }
+                item { SmallTool("Delete regions", Icons.Default.DeleteOutline, { EditorCommands.deleteRegions(document, selectedPage, selectedRegionIds.toList()); selectedRegionIds.clear() }) }
+                item { SmallTool("Clear all", Icons.Default.ClearAll, { val before = document.snapshot(); document.updatePage(selectedPage) { it.copy(regions = emptyList(), regionProcessing = emptyMap()) }; document.record(before); selectedRegionIds.clear() }) }
+            }
             }
 
             LazyRow(Modifier.fillMaxWidth().height(56.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -442,18 +396,6 @@ private fun EditorScreen(
                 item { ActionButton("Add page", Icons.Default.NoteAdd, onAddPage) }
                 item { ActionButton("Delete page", Icons.Default.DeleteOutline, onDeletePage, enabled = document.pages.size > 1) }
             }
-            if (regionMode) Text("Drag to add a processing rectangle. Drag an edge/handle to resize or drag inside to move; select multiple areas to process together.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-            if (regionMode) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                SmallTool("Preset 60 × 45 mm", Icons.Default.PhotoSizeSelectLarge) {
-                    val region = ProcessingRegion(leftMm = 75f, topMm = 70f, rightMm = 135f, bottomMm = 115f)
-                    EditorCommands.addRegion(document, selectedPage, region); selectedRegionIds.add(region.id)
-                }
-                SmallTool("Half A4", Icons.Default.CropDin) {
-                    val region = ProcessingRegion(leftMm = 0f, topMm = 0f, rightMm = 105f, bottomMm = 148.5f)
-                    EditorCommands.addRegion(document, selectedPage, region); selectedRegionIds.add(region.id)
-                }
-            }
-            if (selectMode) Text("Multi-select: tap objects, then drag or pinch any selected object to transform the group.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             if (message != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -759,8 +701,8 @@ private fun Modifier.editorPointerInput(
                             if (snapper.snappedAngle != null && snappedAngle == null) snappedAngle = snapper.snappedAngle
                             document.updateObject(pageIndex, member.id) {
                                 it.withBounds(
-                                    x = (centerX + objectPanMm.x + rotatedX - width / 2f).coerceIn(0f, A4_WIDTH_MM - width),
-                                    y = (centerY + objectPanMm.y + rotatedY - height / 2f).coerceIn(0f, A4_HEIGHT_MM - height),
+                                     x = clampObjectOrigin(centerX + objectPanMm.x + rotatedX - width / 2f, A4_WIDTH_MM, width),
+                                     y = clampObjectOrigin(centerY + objectPanMm.y + rotatedY - height / 2f, A4_HEIGHT_MM, height),
                                     width = width, height = height, rotation = rotation,
                                 )
                             }

@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 /** Pure pixel transformation shared by document previews and the future PDF export pipeline. */
@@ -37,6 +39,48 @@ object ImageProcessingEngine {
         working.getPixels(pixels, 0, width, 0, 0, width, height)
         val result = processCancellable(PixelFrame(width, height, pixels), parameters, regions)
         Bitmap.createBitmap(result.pixels, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    suspend fun processObjectRegions(source: Bitmap, image: ImageObject, parameters: ProcessingParameters, regions: List<NormalizedRect>): Bitmap = withContext(Dispatchers.Default) {
+        val pixels = IntArray(source.width * source.height)
+        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+        val context = currentCoroutineContext()
+        val frame = processObjectRegionFrame(PixelFrame(source.width, source.height, pixels), image, parameters, regions) { row ->
+            if (row and 15 == 0) context.ensureActive()
+        }
+        Bitmap.createBitmap(frame.pixels, frame.width, frame.height, Bitmap.Config.ARGB_8888)
+    }
+
+    fun processObjectRegionFrame(source: PixelFrame, image: ImageObject, parameters: ProcessingParameters, regions: List<NormalizedRect>, onRow: (Int) -> Unit = {}): PixelFrame {
+        require(source.width > 0 && source.height > 0 && source.pixels.size == source.width * source.height)
+        if (regions.isEmpty()) return PixelFrame(source.width, source.height, source.pixels.copyOf())
+        val bounds = regions.map(NormalizedRect::constrained)
+        val crop = image.crop.pixelBounds(image.sourceWidth, image.sourceHeight)
+        val angle = Math.toRadians(image.rotationDegrees.toDouble())
+        val cosAngle = cos(angle).toFloat()
+        val sinAngle = sin(angle).toFloat()
+        val centerX = image.xMm + image.widthMm / 2f
+        val centerY = image.yMm + image.heightMm / 2f
+        val output = source.pixels.copyOf()
+        for (y in 0 until source.height) {
+            onRow(y)
+            for (x in 0 until source.width) {
+                val sourceX = (x + .5f) / source.width * image.sourceWidth
+                val sourceY = (y + .5f) / source.height * image.sourceHeight
+                val cropU = (sourceX - crop.left) / crop.width
+                val cropV = (sourceY - crop.top) / crop.height
+                if (cropU !in 0f..1f || cropV !in 0f..1f) continue
+                val localX = (cropU - .5f) * image.widthMm
+                val localY = (cropV - .5f) * image.heightMm
+                val pageX = centerX + localX * cosAngle - localY * sinAngle
+                val pageY = centerY + localX * sinAngle + localY * cosAngle
+                if (bounds.any { pageX >= it.left * A4_WIDTH_MM && pageX < it.right * A4_WIDTH_MM && pageY >= it.top * A4_HEIGHT_MM && pageY < it.bottom * A4_HEIGHT_MM }) {
+                    val index = y * source.width + x
+                    output[index] = transformPixel(source.pixels[index], parameters)
+                }
+            }
+        }
+        return PixelFrame(source.width, source.height, output)
     }
 
     fun grayscaleArgb(argb: Int): Int {

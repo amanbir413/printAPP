@@ -1,16 +1,15 @@
 package com.tonerprint
 
 import android.graphics.Bitmap
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,8 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -45,6 +44,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private var sourcePdf: File? = null
     private var selectedPage by mutableIntStateOf(0)
     private var rendered by mutableStateOf<Bitmap?>(null)
+    private var pdfInsertSource by mutableStateOf<PdfInsertSource?>(null)
     private var message by mutableStateOf<String?>(null)
     private var showMargins by mutableStateOf(true)
 
@@ -77,6 +78,9 @@ class MainActivity : ComponentActivity() {
                 val importPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                     if (uri != null) importDocument(uri)
                 }
+                val insertPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) preparePdfObject(uri)
+                }
                 val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
                     if (uris.isNotEmpty()) importImages(uris)
                 }
@@ -86,7 +90,11 @@ class MainActivity : ComponentActivity() {
                 EditorScreen(
                     document = document, selectedPage = selectedPage, preview = rendered,
                     showMargins = showMargins, message = message,
-                    onImportPdf = { importPdf.launch(arrayOf("application/pdf")) },
+                    onOpenPdfDocument = { importPdf.launch(arrayOf("application/pdf")) },
+                    onInsertPdf = { insertPdf.launch(arrayOf("application/pdf")) },
+                    pdfInsertSource = pdfInsertSource,
+                    onDismissPdfInsert = { pdfInsertSource = null },
+                    onInsertPdfPage = { pageIndex -> insertPdfPage(pageIndex) },
                     onPickGallery = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onPickFiles = { imageFiles.launch(arrayOf("image/*")) },
                     onSelectPage = { selectPage(it) },
@@ -151,9 +159,54 @@ class MainActivity : ComponentActivity() {
             }
             rendered = try {
                 val bitmap = withContext(Dispatchers.IO) { PdfPageStore.render(file, sourcePage) }
-                if (index != selectedPage) return@launch
+                if (index != selectedPage || file != sourcePdf || document.pages.getOrNull(index)?.sourcePage != sourcePage) return@launch
                 bitmap
             } catch (e: Exception) { message = "Page preview failed: ${e.message}"; null }
+        }
+    }
+
+    private fun preparePdfObject(uri: Uri) {
+        lifecycleScope.launch {
+            var imported: File? = null
+            try {
+                imported = withContext(Dispatchers.IO) {
+                    PdfPageStore.importPdf(uri, contentResolver, File(filesDir, "pdf-objects"))
+                }
+                val count = withContext(Dispatchers.IO) { PdfPageStore.pageCount(imported!!) }
+                require(count > 0) { "This PDF has no pages." }
+                pdfInsertSource = PdfInsertSource(imported!!.absolutePath, count, uri.lastPathSegment?.substringAfterLast('/') ?: "PDF")
+            } catch (error: Exception) {
+                imported?.delete()
+                message = "Could not prepare PDF pages: ${error.message ?: "unsupported or damaged file"}"
+            }
+        }
+    }
+
+    private fun insertPdfPage(pageIndex: Int): String? {
+        val source = pdfInsertSource ?: return null
+        if (pageIndex !in 0 until source.pageCount) return null
+        return runCatching {
+            val file = File(source.path)
+            val (sourceWidth, sourceHeight) = PdfPageStore.pageDimensions(file, pageIndex)
+            val scale = minOf(180f / sourceWidth, 240f / sourceHeight)
+            val width = sourceWidth * scale
+            val height = sourceHeight * scale
+            val obj = ImageObject(
+                assetPath = file.absolutePath,
+                sourceWidth = sourceWidth,
+                sourceHeight = sourceHeight,
+                xMm = (A4_WIDTH_MM - width) / 2f,
+                yMm = (A4_HEIGHT_MM - height) / 2f,
+                widthMm = width,
+                heightMm = height,
+                sourcePdfPageIndex = pageIndex,
+            )
+            document.addObject(selectedPage, obj)
+            message = "Inserted PDF page ${pageIndex + 1} as an editable object."
+            obj.id
+        }.getOrElse { error ->
+            message = "Could not render PDF page: ${error.message ?: "unsupported or damaged file"}"
+            null
         }
     }
 
@@ -195,6 +248,8 @@ class MainActivity : ComponentActivity() {
     }
 
 }
+
+private data class PdfInsertSource(val path: String, val pageCount: Int, val displayName: String)
 @Composable
 private fun TonerPrintTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme(
@@ -206,21 +261,20 @@ private fun TonerPrintTheme(content: @Composable () -> Unit) {
 @Composable
 private fun EditorScreen(
     document: EditorDocument, selectedPage: Int, preview: Bitmap?, showMargins: Boolean, message: String?,
-    onImportPdf: () -> Unit, onPickGallery: () -> Unit, onPickFiles: () -> Unit,
+    onOpenPdfDocument: () -> Unit, onInsertPdf: () -> Unit, pdfInsertSource: PdfInsertSource?,
+    onDismissPdfInsert: () -> Unit, onInsertPdfPage: (Int) -> String?,
+    onPickGallery: () -> Unit, onPickFiles: () -> Unit,
     onSelectPage: (Int) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onAddPage: () -> Unit, onDeletePage: () -> Unit, onMargins: () -> Unit, onClearMessage: () -> Unit
 ) {
     var showImageSource by remember { mutableStateOf(false) }
+    var showPdfImportOptions by remember { mutableStateOf(false) }
     var selectMode by remember { mutableStateOf(false) }
     var regionMode by remember { mutableStateOf(false) }
     var adjustmentTarget by remember { mutableStateOf<ProcessingTarget?>(null) }
     var adjustmentImageId by remember { mutableStateOf<String?>(null) }
     val selectedRegionIds = remember { mutableStateListOf<String>() }
     val draftRegion = remember { mutableStateOf<ProcessingRegion?>(null) }
-    val zoomState = remember { mutableFloatStateOf(1f) }
-    var zoom by zoomState
-    val panState = remember { mutableStateOf(Offset.Zero) }
-    var pan by panState
     val snapGuideState = remember { mutableStateOf<Float?>(null) }
     val snapGuideAngle by snapGuideState
     var showCropDialog by remember { mutableStateOf<ImageObject?>(null) }
@@ -231,9 +285,13 @@ private fun EditorScreen(
     val chosen = page.objects.filter { it.id in selectedIds }
     val oneImage = chosen.singleOrNull() as? ImageObject
     val selectedRegions = page.regions.filter { it.id in selectedRegionIds }
-    val processedBackground by produceState(preview, preview, page) {
-        value = if (preview == null) null else if (page.pageProcessing != null || page.regionProcessing.isNotEmpty()) ProcessingPreviewRenderer.renderProcessed(preview, page)
-        else ImageProcessingEngine.processBitmap(preview, maxDimension = 1200)
+    val backgroundProcessingKey = remember(page.pageProcessing, page.regions, page.regionProcessing) {
+        Triple(page.pageProcessing, page.regions, page.regionProcessing)
+    }
+    val processedBackground by produceState<Bitmap?>(null, preview, backgroundProcessingKey) {
+        value = if (preview != null || page.pageProcessing != null || page.regionProcessing.isNotEmpty()) {
+            ProcessingPreviewRenderer.renderBackground(preview, page)
+        } else null
     }
     val adjustmentPreview by produceState<Bitmap?>(null, preview, page, adjustmentTarget) {
         value = if (adjustmentTarget == null || adjustmentTarget == ProcessingTarget.Image) null else ProcessingPreviewRenderer.render(preview, page)
@@ -249,7 +307,7 @@ private fun EditorScreen(
                 IconButton(onClick = { if (document.canUndo) { document.undo(); selectedIds.clear() } }, enabled = document.canUndo) { Icon(Icons.Default.Undo, "Undo") }
                 IconButton(onClick = { if (document.canRedo) { document.redo(); selectedIds.clear() } }, enabled = document.canRedo) { Icon(Icons.Default.Redo, "Redo") }
                 IconButton(onClick = onMargins) { Icon(Icons.Default.CropFree, "Toggle printable margins") }
-                IconButton(onClick = onImportPdf) { Icon(Icons.Default.FolderOpen, "Import PDF") }
+                IconButton(onClick = { showPdfImportOptions = true }) { Icon(Icons.Default.FolderOpen, "PDF options") }
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 listOf("Pages", "Images", "Full page", "Regions", "Select", "Print · soon").forEachIndexed { index, label -> item {
@@ -305,30 +363,27 @@ private fun EditorScreen(
             }
 
             Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("A4 · ${"%.0f".format(zoom * 100)}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Slider(value = zoom, onValueChange = { zoom = it }, valueRange = .65f..1.5f, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                IconButton(onClick = { zoom = 1f; pan = Offset.Zero }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.CenterFocusStrong, "Fit page", modifier = Modifier.size(18.dp)) }
+                Text("A4 · Fit to workspace", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
             }
 
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
                 contentAlignment = Alignment.Center
             ) {
-                val pageWidth = min(maxWidth.value, maxHeight.value * A4_WIDTH_MM / A4_HEIGHT_MM).coerceAtLeast(1f)
-                val pageHeight = pageWidth * A4_HEIGHT_MM / A4_WIDTH_MM
-                val scaleDpPerMm = pageWidth / A4_WIDTH_MM
+                val fittedPage = fitA4PageToWorkspace(maxWidth.value, maxHeight.value)
+                val pageWidth = fittedPage.widthDp
+                val pageHeight = fittedPage.heightDp
+                val scaleDpPerMm = fittedPage.dpPerMm
                 Box(
                     Modifier.width(pageWidth.dp).height(pageHeight.dp)
-                        .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }
                         .clip(RoundedCornerShape(2.dp)).background(Color.White),
                     contentAlignment = Alignment.TopStart
                 ) {
                     PageBackground(processedBackground, showMargins, Modifier.fillMaxSize())
-                    if (page.pageProcessing == null && page.regionProcessing.isEmpty()) {
-                        page.objects.forEach { obj ->
-                            EditableObjectItem(obj = obj, selected = obj.id in selectedIds, scaleDpPerMm = scaleDpPerMm)
-                        }
-                    }
+                    page.objects.forEach { obj -> key(obj.id) {
+                        EditableObjectItem(obj = obj, page = page, selected = obj.id in selectedIds, scaleDpPerMm = scaleDpPerMm)
+                    } }
                     if (showMargins) {
                         Canvas(Modifier.fillMaxSize()) {
                             val x = size.width * .095f; val y = size.height * .075f
@@ -352,13 +407,6 @@ private fun EditorScreen(
                             val size = androidx.compose.ui.geometry.Size((draft.rightMm - draft.leftMm) * scaleDpPerMm.dp.toPx(), (draft.bottomMm - draft.topMm) * scaleDpPerMm.dp.toPx())
                             drawRect(Color(0xFF39D4CB), at, size, style = Stroke(2.dp.toPx()))
                         }
-                        if (page.pageProcessing != null || page.regionProcessing.isNotEmpty()) {
-                            page.objects.filter { it.id in selectedIds }.forEach { obj ->
-                                val at = Offset(obj.xMm * scaleDpPerMm.dp.toPx(), obj.yMm * scaleDpPerMm.dp.toPx())
-                                val size = androidx.compose.ui.geometry.Size(obj.widthMm * scaleDpPerMm.dp.toPx(), obj.heightMm * scaleDpPerMm.dp.toPx())
-                                drawRect(Color(0xFFB6C7FF), at, size, style = Stroke(2.dp.toPx()))
-                            }
-                        }
                     }
                 }
                 Box(
@@ -366,12 +414,12 @@ private fun EditorScreen(
                         document = document, pageIndex = selectedPage, selectMode = selectMode,
                         regionMode = regionMode,
                         selectedRegionIds = selectedRegionIds, draftRegion = draftRegion,
-                        selectedIds = selectedIds, zoomState = zoomState, panState = panState,
+                        selectedIds = selectedIds,
                         snapGuideState = snapGuideState, pageWidthDp = pageWidth, pageHeightDp = pageHeight
                     )
                 )
                 if (snapGuideAngle != null) {
-                    Canvas(Modifier.align(Alignment.Center).width(pageWidth.dp).height(pageHeight.dp).graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }) {
+                    Canvas(Modifier.align(Alignment.Center).width(pageWidth.dp).height(pageHeight.dp)) {
                         val angle = normalizeDegrees(snapGuideAngle!!)
                         val vertical = angle == 0f || angle == 180f
                         if (vertical) drawLine(Color(0xFF18A7A1), Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 2.dp.toPx())
@@ -408,6 +456,7 @@ private fun EditorScreen(
 
             LazyRow(Modifier.fillMaxWidth().height(56.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 item { ActionButton("Image", Icons.Default.AddPhotoAlternate, { showImageSource = true }) }
+                item { ActionButton("Insert PDF", Icons.Default.PictureAsPdf, onInsertPdf) }
                 item { ActionButton("Add text", Icons.Default.TextFields, {
                     val obj = TextObject(text = "Tap to edit", xMm = 30f, yMm = 35f)
                     document.addObject(selectedPage, obj)
@@ -444,6 +493,13 @@ private fun EditorScreen(
         }
     }
 
+    if (showPdfImportOptions) AlertDialog(
+        onDismissRequest = { showPdfImportOptions = false },
+        title = { Text("Choose PDF action") },
+        text = { Text("Open a multi-page PDF document or insert one of its pages as an editable object on this A4 page.") },
+        confirmButton = { TextButton(onClick = { showPdfImportOptions = false; onOpenPdfDocument() }) { Text("Open PDF as document") } },
+        dismissButton = { TextButton(onClick = { showPdfImportOptions = false; onInsertPdf() }) { Text("Insert PDF page") } }
+    )
     if (showImageSource) AlertDialog(
         onDismissRequest = { showImageSource = false },
         title = { Text("Add images") },
@@ -451,6 +507,19 @@ private fun EditorScreen(
         confirmButton = { TextButton(onClick = { showImageSource = false; onPickGallery() }) { Text("Photo picker") } },
         dismissButton = { TextButton(onClick = { showImageSource = false; onPickFiles() }) { Text("Browse files") } }
     )
+    pdfInsertSource?.let { source ->
+        PdfPageInsertDialog(
+            source = source,
+            onDismiss = onDismissPdfInsert,
+            onInsert = { pageIndex ->
+                onInsertPdfPage(pageIndex)?.let { id ->
+                    selectedIds.clear()
+                    selectedIds.add(id)
+                    onDismissPdfInsert()
+                }
+            },
+        )
+    }
     showCropDialog?.let { image ->
         CropEditorDialog(image, onCancel = { showCropDialog = null }, onApply = { crop ->
             val before = document.snapshot()
@@ -472,7 +541,8 @@ private fun EditorScreen(
             ProcessingTarget.FullPage -> page.pageProcessing ?: ProcessingParameters()
         }
         ProcessingPanelDialog(
-            targetLabel = targetLabel, preview = if (target == ProcessingTarget.Image) null else adjustmentPreview, imageAssetPath = image?.assetPath,
+            targetLabel = targetLabel, preview = if (target == ProcessingTarget.Image) null else adjustmentPreview,
+            imageAssetPath = image?.assetPath, imagePdfPageIndex = image?.sourcePdfPageIndex,
             initial = initialParameters, initialOpacity = image?.opacityPercent ?: 100,
             regions = if (target == ProcessingTarget.Regions) selectedRegions.map { it.normalized() } else emptyList(),
             allowApplyAllPages = applyToAllPagesAllowed(target),
@@ -515,6 +585,42 @@ private fun EditorScreen(
 }
 
 @Composable
+private fun PdfPageInsertDialog(source: PdfInsertSource, onDismiss: () -> Unit, onInsert: (Int) -> Unit) {
+    var pageText by remember(source.path) { mutableStateOf("1") }
+    val selectedIndex = pageText.toIntOrNull()?.minus(1)?.takeIf { it in 0 until source.pageCount }
+    val preview by produceState<Bitmap?>(null, source.path, selectedIndex) {
+        value = selectedIndex?.let { index ->
+            withContext(Dispatchers.IO) {
+                val renderedPage = PdfPageStore.render(File(source.path), index, 720)
+                ImageProcessingEngine.processBitmap(renderedPage, maxDimension = 720)
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Insert PDF page") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(source.displayName, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                OutlinedTextField(
+                    value = pageText,
+                    onValueChange = { entered -> pageText = entered.filter(Char::isDigit).take(6) },
+                    label = { Text("Page number (1–${source.pageCount})") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+                Text("Page ${selectedIndex?.plus(1) ?: "—"} of ${source.pageCount}", style = MaterialTheme.typography.labelSmall)
+                preview?.let { bitmap ->
+                    Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { selectedIndex?.let(onInsert) }, enabled = selectedIndex != null) { Text("Insert as object") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
 private fun PageBackground(bitmap: Bitmap?, margins: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier.background(Color.White)) {
         bitmap?.let {
@@ -526,7 +632,7 @@ private fun PageBackground(bitmap: Bitmap?, margins: Boolean, modifier: Modifier
 }
 
 @Composable
-private fun EditableObjectItem(obj: EditableObject, selected: Boolean, scaleDpPerMm: Float) {
+private fun EditableObjectItem(obj: EditableObject, page: PageModel, selected: Boolean, scaleDpPerMm: Float) {
     val width = (obj.widthMm * scaleDpPerMm).coerceAtLeast(8f)
     val height = (obj.heightMm * scaleDpPerMm).coerceAtLeast(8f)
     Box(
@@ -538,9 +644,18 @@ private fun EditableObjectItem(obj: EditableObject, selected: Boolean, scaleDpPe
     ) {
         when (obj) {
             is ImageObject -> {
-                val bitmap by produceState<Bitmap?>(initialValue = null, key1 = listOf(obj.assetPath, obj.processing)) {
-                    val original = withContext(Dispatchers.IO) { ImageAssetStore.decodeForPreview(obj.assetPath) }
-                    value = original?.let { ImageProcessingEngine.processBitmap(it, obj.processing, maxDimension = 1800) }
+                val regionTransformKey = if (page.regionProcessing.isEmpty()) null else listOf(obj.xMm, obj.yMm, obj.widthMm, obj.heightMm, obj.rotationDegrees, obj.crop)
+                val bitmap by produceState<Bitmap?>(initialValue = null, key1 = listOf(obj.assetPath, obj.sourcePdfPageIndex, obj.processing, page.pageProcessing, page.regionProcessing, page.regions, regionTransformKey)) {
+                    val original = withContext(Dispatchers.IO) { EditableImageAssetStore.decode(obj, maxDimension = 1800) }
+                    var output = original?.let { ImageProcessingEngine.processBitmap(it, obj.processing, maxDimension = 1800) }
+                    if (output != null) {
+                        page.pageProcessing?.let { output = ImageProcessingEngine.processBitmap(output!!, it, maxDimension = 1800) }
+                        page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (parameters, ids) ->
+                            val targets = page.regions.filter { it.id in ids }.map { it.normalized() }
+                            if (targets.isNotEmpty()) output = ImageProcessingEngine.processObjectRegions(output!!, obj, parameters, targets)
+                        }
+                    }
+                    value = output
                 }
                 if (bitmap != null) {
                     val crop = obj.crop.pixelBounds(obj.sourceWidth, obj.sourceHeight)
@@ -555,11 +670,26 @@ private fun EditableObjectItem(obj: EditableObject, selected: Boolean, scaleDpPe
             }
             is TextObject -> Text(
                 obj.text, Modifier.fillMaxSize().padding(2.dp),
-                style = TextStyle(color = Color(ImageProcessingEngine.grayscaleArgb(obj.colorArgb.toInt())), fontSize = obj.fontSizeSp.sp, textAlign = when (obj.alignment) { TextAlignment.Start -> TextAlign.Start; TextAlignment.Center -> TextAlign.Center; TextAlignment.End -> TextAlign.End })
+                style = TextStyle(color = Color(processTextColor(obj, page)), fontSize = obj.fontSizeSp.sp, textAlign = when (obj.alignment) { TextAlignment.Start -> TextAlign.Start; TextAlignment.Center -> TextAlign.Center; TextAlignment.End -> TextAlign.End })
             )
         }
         if (selected) Box(Modifier.align(Alignment.BottomEnd).offset(7.dp, 7.dp).size(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
     }
+}
+
+private fun processTextColor(text: TextObject, page: PageModel): Int {
+    var color = ImageProcessingEngine.grayscaleArgb(text.colorArgb.toInt())
+    page.pageProcessing?.let { color = ImageProcessingEngine.transformPixel(color, it) }
+    val centerX = text.xMm + text.widthMm / 2f
+    val centerY = text.yMm + text.heightMm / 2f
+    page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (parameters, ids) ->
+        if (page.regions.filter { it.id in ids }.any { region ->
+                val bounds = region.normalized()
+                centerX >= bounds.left * A4_WIDTH_MM && centerX < bounds.right * A4_WIDTH_MM &&
+                    centerY >= bounds.top * A4_HEIGHT_MM && centerY < bounds.bottom * A4_HEIGHT_MM
+            }) color = ImageProcessingEngine.transformPixel(color, parameters)
+    }
+    return color
 }
 
 private fun Modifier.editorPointerInput(
@@ -570,8 +700,6 @@ private fun Modifier.editorPointerInput(
     selectedRegionIds: SnapshotStateList<String>,
     draftRegion: MutableState<ProcessingRegion?>,
     selectedIds: SnapshotStateList<String>,
-    zoomState: MutableFloatState,
-    panState: MutableState<Offset>,
     snapGuideState: MutableState<Float?>,
     pageWidthDp: Float,
     pageHeightDp: Float,
@@ -582,9 +710,8 @@ private fun Modifier.editorPointerInput(
         val down = awaitFirstDown(requireUnconsumed = false)
         if (down.isConsumed) return@awaitEachGesture
 
-        val gestureZoom = zoomState.floatValue
-        val gesturePan = panState.value
-        val viewport = PageViewportTransform(size.width.toFloat(), size.height.toFloat(), pageWidthDp, pageHeightDp, densityScale, gestureZoom, gesturePan)
+        val gestureZoom = 1f
+        val viewport = PageViewportTransform(size.width.toFloat(), size.height.toFloat(), pageWidthDp, pageHeightDp, densityScale, zoom = 1f, panPx = Offset.Zero)
         val firstPagePoint = viewport.screenToDocument(down.position)
         if (firstPagePoint.x !in 0f..A4_WIDTH_MM || firstPagePoint.y !in 0f..A4_HEIGHT_MM) return@awaitEachGesture
 
@@ -671,9 +798,7 @@ private fun Modifier.editorPointerInput(
                 }
 
                 if (touched == null) {
-                    panState.value += panPx
-                    if (commonIds.size >= 2) zoomState.floatValue = (zoomState.floatValue * zoomFactor).coerceIn(.65f, 1.5f)
-                    changed = changed || panPx.getDistance() > .2f || abs(zoomFactor - 1f) > .001f
+                    // The fitted A4 workspace is fixed; gestures on blank paper never pan or zoom it.
                 } else if (resizing && resizeStart != null) {
                     val radians = Math.toRadians(resizeStart.rotationDegrees.toDouble())
                     resizeDeltaMm += objectPanMm.x * cos(radians).toFloat() + objectPanMm.y * sin(radians).toFloat()
@@ -823,8 +948,8 @@ private fun CropPreview(
     onCropChange: (CropRect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = image.assetPath) {
-        val source = withContext(Dispatchers.IO) { ImageAssetStore.decodeForPreview(image.assetPath, 900) }
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = listOf(image.assetPath, image.sourcePdfPageIndex)) {
+        val source = withContext(Dispatchers.IO) { EditableImageAssetStore.decode(image, 900) }
         value = source?.let { ImageProcessingEngine.processBitmap(it, maxDimension = 900) }
     }
     val latestCrop by rememberUpdatedState(crop)

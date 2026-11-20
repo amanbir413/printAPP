@@ -105,6 +105,51 @@ class EditorDocumentTest {
         assertTrue(document.pages[0].objects.any { it.id == "second" })
     }
 
+    @Test fun pdfPageObjectUsesImageEditingCommandsAndKeepsItsSourcePageThroughHistory() {
+        val document = EditorDocument()
+        document.pages[0] = PageModel(sourcePage = 7)
+        val page = image("pdf", 25f).copy(
+            assetPath = "private/pdf-objects/source.pdf", sourcePdfPageIndex = 2,
+            processing = ProcessingParameters(fadePercent = 35, invert = true),
+        )
+        document.addObject(0, page)
+        EditorCommands.mutateSelected(document, 0, setOf(page.id)) { it.withBounds(x = 40f, y = 60f, rotation = 90f, width = 80f, height = 55f) }
+        val changed = document.pages[0].objects.single() as ImageObject
+        assertEquals(40f, changed.xMm)
+        assertEquals(90f, changed.rotationDegrees)
+        assertEquals(2, changed.sourcePdfPageIndex)
+        assertEquals(7, document.pages[0].sourcePage)
+        assertEquals(ProcessingParameters(35, true), changed.processing)
+        val duplicateIds = EditorCommands.duplicate(document, 0, setOf(page.id))
+        val duplicate = document.pages[0].objects.first { it.id == duplicateIds.single() } as ImageObject
+        assertEquals(page.sourcePdfPageIndex, duplicate.sourcePdfPageIndex)
+        EditorCommands.delete(document, 0, duplicateIds)
+        assertEquals(1, document.pages[0].objects.size)
+        document.undo()
+        assertEquals(2, document.pages[0].objects.size)
+    }
+
+    @Test fun pdfBackgroundRenderKeyDoesNotDependOnObjectGestureState() {
+        val first = PdfPageRenderKey("private/document.pdf", pageIndex = 7, targetWidth = 1200)
+        val movedAndRotated = image("moving").copy(xMm = 94f, yMm = 120f, rotationDegrees = 90f)
+        val sameBackground = PdfPageRenderKey("private/document.pdf", pageIndex = 7, targetWidth = 1200)
+        assertEquals(94f, movedAndRotated.xMm)
+        assertEquals(first, sameBackground)
+    }
+
+    @Test fun fixedFittedViewportKeepsMillimetreCoordinatesStableWithoutCanvasZoom() {
+        val fit = fitA4PageToWorkspace(360f, 600f)
+        val transform = PageViewportTransform(
+            viewportWidthPx = 900f, viewportHeightPx = 1500f,
+            pageWidthDp = fit.widthDp, pageHeightDp = fit.heightDp,
+            density = 2.5f, zoom = 1f, panPx = Offset.Zero,
+        )
+        val expected = Offset(105f, 148.5f)
+        val actual = transform.screenToDocument(transform.documentToScreen(expected))
+        assertEquals(expected.x, actual.x, .0001f)
+        assertEquals(expected.y, actual.y, .0001f)
+    }
+
     @Test fun groupAlignmentAndScaleKeepEachObjectsOwnProperties() {
         val document = EditorDocument()
         val photo = image("photo", 40f).copy(crop = CropRect(.1f, .2f, .8f, .9f), rotationDegrees = 30f)

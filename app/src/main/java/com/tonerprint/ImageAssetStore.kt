@@ -44,7 +44,8 @@ internal object ImageAssetStore {
     }
 
     fun decodeForPreview(path: String, maxDimension: Int = 1800): Bitmap? {
-        previewCache.get(path)?.let { return it }
+        val cacheKey = "$path@$maxDimension"
+        previewCache.get(cacheKey)?.let { return it }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -52,7 +53,15 @@ internal object ImageAssetStore {
         val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
         while (longestSide / sample > maxDimension) sample *= 2
         val decoded = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })
-        if (decoded != null) previewCache.put(path, decoded)
+        if (decoded != null) previewCache.put(cacheKey, decoded)
         return decoded
+    }
+}
+
+/** Resolves either a raster image asset or a rendered page from a retained source PDF. */
+internal object EditableImageAssetStore {
+    fun decode(image: ImageObject, maxDimension: Int = 1800): Bitmap? = when (val page = image.sourcePdfPageIndex) {
+        null -> ImageAssetStore.decodeForPreview(image.assetPath, maxDimension)
+        else -> PdfPageStore.render(File(image.assetPath), page, maxDimension)
     }
 }

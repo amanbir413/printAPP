@@ -20,6 +20,7 @@ internal fun ProcessingPanelDialog(
     targetLabel: String,
     preview: Bitmap?,
     imageAssetPath: String?,
+    imagePdfPageIndex: Int? = null,
     initial: ProcessingParameters,
     initialOpacity: Int = 100,
     regions: List<NormalizedRect> = emptyList(),
@@ -31,8 +32,11 @@ internal fun ProcessingPanelDialog(
     var opacity by remember(targetLabel) { mutableIntStateOf(initialOpacity.coerceIn(0, 100)) }
     var applyAll by remember(targetLabel) { mutableStateOf(false) }
     var reset by remember(targetLabel) { mutableStateOf(false) }
-    val source by produceState<Bitmap?>(preview, imageAssetPath, preview) {
-        value = if (imageAssetPath == null) preview else withContext(Dispatchers.IO) { ImageAssetStore.decodeForPreview(imageAssetPath) }
+    val source by produceState<Bitmap?>(preview, imageAssetPath, imagePdfPageIndex, preview) {
+        value = if (imageAssetPath == null) preview else withContext(Dispatchers.IO) {
+            if (imagePdfPageIndex == null) ImageAssetStore.decodeForPreview(imageAssetPath)
+            else PdfPageStore.render(java.io.File(imageAssetPath), imagePdfPageIndex, 1200)
+        }
     }
     var processed by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(source, parameters, regions) {

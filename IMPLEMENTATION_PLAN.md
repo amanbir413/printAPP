@@ -20,11 +20,11 @@ Primary references checked on 2026-11-19:
 - `MainActivity`: Android entry point and SAF / Photo Picker launchers.
 - `EditorModels`: immutable document-relative objects and page models. Image objects keep source path, crop rectangle, position, size, and rotation; text objects keep content and appearance.
 - `EditorDocument`: observable page collection with bounded undo/redo snapshots. History stores metadata/path references rather than bitmaps.
-- `ImageAssetStore`: copies selected image bytes into app-private storage and decodes downsampled previews through a bounded bitmap LRU cache.
+- `ImageAssetStore`: copies selected image bytes into app-private storage and decodes previews through a bounded bitmap LRU cache. `PdfPageStore` caches rendered pages by source, page and resolution.
 - `PageModel`: imported pages refer to a fixed source PDF page index; blank pages have no PDF background. Both can contain independent editor objects.
 - `PdfRenderer`: opens the private cached source on `Dispatchers.IO` and rasterizes only the requested page for display. The source PDF stays unmodified.
-- Compose workspace: dark editor shell, proportional A4 preview, pan/zoom, object transforms, crop/text dialogs, page controls, margin guide, and page strip.
-- Storage: source PDF is copied to app cache. Imported image bytes stay under app-private files for the current install. Document models are currently held in memory and are not yet written to a project file.
+- Compose workspace: dark editor shell, fixed fitted A4 preview, synchronized object transforms, crop/text dialogs, page controls, margin guide, and page strip.
+- Storage: document PDFs are copied to app cache; inserted PDF-object sources and imported images stay under app-private files. Document models are held in memory and are not written to a project file.
 
 ## Milestones
 
@@ -34,7 +34,7 @@ Primary references checked on 2026-11-19:
 - [x] A4 proportional preview and margin guide toggle.
 - [x] SAF PDF import with offline page rendering.
 - [x] Page navigation and blank page insertion/deletion.
-- [x] A4 preview zoom/pan and fit-to-page.
+- [x] A4 preview automatically fits the available viewport.
 - [x] Build on Android SDK and verify the baseline APK.
 - [ ] Landscape pages, custom margins, and PDF error fixtures.
 
@@ -43,6 +43,8 @@ Primary references checked on 2026-11-19:
 - [x] Photo Picker multi-image insertion and SAF image file import; source bytes copied into private storage.
 - [x] Independent image objects with document-mm positions, move, pinch resize, rotation gesture/control, corner resize handle, and non-destructive crop rectangle editor.
 - [x] Single and multi-selection; group move/resize/rotation, duplicate/delete, left alignment, and layer ordering.
+- [x] Insert a selected PDF page as a cached, editable image object while retaining open-as-document import.
+- [x] Keep image content and its selection boundary under the same stable object node and transform state.
 - [x] Independent text boxes with edit, font size, alignment, colour, move, resize, duplicate, and delete.
 - [x] Bounded metadata-only undo/redo history; a continuous gesture is committed as one history operation.
 - [x] Unit coverage for object history, per-page storage, crop constraints, and A4 coordinate scale.
@@ -74,6 +76,7 @@ Milestone 2 editing state is session-only: app process death discards page/objec
 
 - Root cause: pointer input was attached to a visual node whose position, size, and rotation changed during the gesture. Pointer coordinates shifted coordinate frames as each update recomposed, while previous pointer samples belonged to the old frame. This transform feedback produced unstable deltas and visible vibration.
 - Gesture input now runs on a stable, untransformed viewport overlay. Pointer positions are converted into document millimetres using the viewport transform, and object state remains document-relative. Transform updates do not reload the source bitmap. One history snapshot is recorded when a gesture completes.
+- The PDF-page lag came from page-wide preview work being keyed to the full `PageModel`, so each object position update could invalidate the page raster. The fixed background is now cached independently from objects; each image/PDF object and its selection outline share one keyed Compose node and one transform model.
 - Rotation snapping covers 0°, 90°, 180°, and 270° with a 4° entry threshold, 7° release threshold, and temporary page alignment guide. Existing explicit rotation actions remain available.
 - Crop preview preserves source aspect ratio with fit behavior. Eight handles move or resize the crop; aspect locking is enabled by default, with `Enable Free Aspect Ratio` for independent dimensions. Crop math uses original-source pixel bounds and updates layout dimensions proportionally to the cropped aspect ratio while retaining original source data.
 - Emulator and connected-device tests are not run. Physical-device interaction testing is delegated to the user.

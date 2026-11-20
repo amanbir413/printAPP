@@ -36,6 +36,15 @@ data class PageViewportTransform(
     }
 }
 
+data class FittedPageSize(val widthDp: Float, val heightDp: Float, val dpPerMm: Float)
+
+/** Fits an A4 portrait or landscape coordinate space inside the current editing viewport. */
+fun fitA4PageToWorkspace(availableWidthDp: Float, availableHeightDp: Float, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): FittedPageSize {
+    require(availableWidthDp > 0f && availableHeightDp > 0f && pageWidthMm > 0f && pageHeightMm > 0f)
+    val dpPerMm = minOf(availableWidthDp / pageWidthMm, availableHeightDp / pageHeightMm)
+    return FittedPageSize(pageWidthMm * dpPerMm, pageHeightMm * dpPerMm, dpPerMm)
+}
+
 fun objectLocalPositionMm(obj: EditableObject, pointMm: Offset): Offset {
     val centerX = obj.xMm + obj.widthMm / 2f
     val centerY = obj.yMm + obj.heightMm / 2f

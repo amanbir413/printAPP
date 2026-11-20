@@ -65,6 +65,28 @@ class ImageProcessingEngineTest {
         assertEquals(listOf(0, 255, 0, 0, 255, 0), output.map(::value))
     }
 
+    @Test fun pageRegionIsMappedThroughImagePositionRotationAndCrop() {
+        val image = ImageObject(
+            id = "pdf-page", assetPath = "private/pdf/source.pdf", sourceWidth = 4, sourceHeight = 1,
+            xMm = 0f, yMm = 0f, widthMm = 210f, heightMm = 52.5f, sourcePdfPageIndex = 2,
+        )
+        val source = PixelFrame(4, 1, IntArray(4) { gray(0) })
+        val region = NormalizedRect(.25f, 0f, .5f, 1f)
+        val moved = ImageProcessingEngine.processObjectRegionFrame(source, image, ProcessingParameters(fadePercent = 100), listOf(region))
+        assertEquals(listOf(0, 255, 0, 0), moved.pixels.map(::value))
+        assertEquals(2, image.sourcePdfPageIndex)
+    }
+
+    @Test fun fittedA4ScaleSupportsPortraitAndLandscapeWithoutChangingDocumentUnits() {
+        val portrait = fitA4PageToWorkspace(400f, 700f)
+        assertEquals(A4_WIDTH_MM / A4_HEIGHT_MM, portrait.widthDp / portrait.heightDp, .0001f)
+        assertEquals(portrait.dpPerMm, portrait.widthDp / A4_WIDTH_MM, .0001f)
+        val landscape = fitA4PageToWorkspace(700f, 400f, A4_HEIGHT_MM, A4_WIDTH_MM)
+        assertEquals(A4_HEIGHT_MM / A4_WIDTH_MM, landscape.widthDp / landscape.heightDp, .0001f)
+        assertEquals(297f, A4_HEIGHT_MM)
+        assertEquals(210f, A4_WIDTH_MM)
+    }
+
     @Test fun everyDefaultProcessedColorBecomesGrayscaleAndParametersHaveNoGrayscaleSwitch() {
         val output = ImageProcessingEngine.process(PixelFrame(1, 1, intArrayOf(0xFF36B2E0.toInt())), ProcessingParameters()).pixels.single()
         assertEquals(output ushr 16 and 255, output ushr 8 and 255)

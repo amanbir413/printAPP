@@ -52,6 +52,8 @@ data class ImageObject(
     val crop: CropRect = CropRect(),
     val processing: ProcessingParameters = ProcessingParameters(),
     val opacityPercent: Int = 100,
+    /** Zero-based page index when this editable image is backed by a retained PDF file. */
+    val sourcePdfPageIndex: Int? = null,
 ) : EditableObject
 
 data class TextObject(

@@ -6,11 +6,53 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Makes a small A4 raster of the complete visible composition for the adjustment preview/page filter. */
 internal object ProcessingPreviewRenderer {
+    private data class BackgroundKey(
+        val source: Bitmap?,
+        val pageProcessing: ProcessingParameters?,
+        val regions: List<ProcessingRegion>,
+        val regionProcessing: Map<String, ProcessingParameters>,
+        val maxWidth: Int,
+    )
+
+    private val backgroundCache = object : LruCache<BackgroundKey, Bitmap>(24 * 1024) {
+        override fun sizeOf(key: BackgroundKey, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
+
+    /** Rasterizes only the fixed A4 background and its processing; editable objects remain live UI layers. */
+    suspend fun renderBackground(base: Bitmap?, page: PageModel, maxWidth: Int = 1200): Bitmap {
+        val key = BackgroundKey(base, page.pageProcessing, page.regions, page.regionProcessing, maxWidth)
+        backgroundCache.get(key)?.let { return it }
+        return withContext(Dispatchers.Default) {
+            val width = maxWidth.coerceAtLeast(210)
+            val height = (width * A4_HEIGHT_MM / A4_WIDTH_MM).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            base?.let { source ->
+                val gray = ImageProcessingEngine.processBitmap(source, maxDimension = maxOf(source.width, source.height))
+                val scale = minOf(width.toFloat() / gray.width, height.toFloat() / gray.height)
+                val fittedWidth = gray.width * scale
+                val fittedHeight = gray.height * scale
+                val dst = RectF((width - fittedWidth) / 2f, (height - fittedHeight) / 2f, (width + fittedWidth) / 2f, (height + fittedHeight) / 2f)
+                canvas.drawBitmap(gray, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            var result = bitmap
+            page.pageProcessing?.let { result = ImageProcessingEngine.processBitmap(result, it, maxDimension = width) }
+            page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (parameters, ids) ->
+                val regions = page.regions.filter { it.id in ids }.map { it.normalized() }
+                if (regions.isNotEmpty()) result = ImageProcessingEngine.processBitmap(result, parameters, regions, maxDimension = width)
+            }
+            backgroundCache.put(key, result)
+            result
+        }
+    }
+
     suspend fun render(base: Bitmap?, page: PageModel, maxWidth: Int = 840, includeObjectProcessing: Boolean = true): Bitmap = withContext(Dispatchers.Default) {
         val width = maxWidth.coerceAtLeast(210)
         val height = (width * A4_HEIGHT_MM / A4_WIDTH_MM).toInt().coerceAtLeast(1)
@@ -47,7 +89,7 @@ internal object ProcessingPreviewRenderer {
     }
 
     private suspend fun drawImage(canvas: Canvas, image: ImageObject, sx: Float, sy: Float, includeProcessing: Boolean) {
-        var bitmap = ImageAssetStore.decodeForPreview(image.assetPath) ?: return
+        var bitmap = EditableImageAssetStore.decode(image) ?: return
         bitmap = ImageProcessingEngine.processBitmap(bitmap, if (includeProcessing) image.processing else ProcessingParameters(), maxDimension = 1200)
         val crop = image.crop.pixelBounds(image.sourceWidth, image.sourceHeight)
         val src = Rect(

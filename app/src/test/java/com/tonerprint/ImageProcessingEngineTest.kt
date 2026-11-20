@@ -37,6 +37,20 @@ class ImageProcessingEngineTest {
         assertEquals(gray(255), faded[0]); assertEquals(gray(128), faded[1])
     }
 
+    @Test fun pdfBackedImageObjectUsesTheSameFadeAndInversionProcessingEngine() {
+        val pdfObject = ImageObject(
+            id = "pdf-backed", assetPath = "private/pdf-objects/source.pdf", sourceWidth = 2, sourceHeight = 1,
+            xMm = 15f, yMm = 20f, widthMm = 80f, heightMm = 40f, sourcePdfPageIndex = 4,
+            processing = ProcessingParameters(fadePercent = 50, invert = true),
+        )
+        val pixels = ImageProcessingEngine.process(
+            PixelFrame(2, 1, intArrayOf(gray(0), gray(255))), pdfObject.processing,
+        ).pixels
+        assertEquals(gray(255), pixels[0])
+        assertEquals(gray(128), pixels[1])
+        assertEquals(4, pdfObject.sourcePdfPageIndex)
+    }
+
     @Test fun alphaIsPreservedAndColorUsesPerceivedLuminance() {
         val translucentRed = 0x7FFF0000
         val result = ImageProcessingEngine.process(PixelFrame(1, 1, intArrayOf(translucentRed)), ProcessingParameters()).pixels.single()

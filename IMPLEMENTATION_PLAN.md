@@ -43,7 +43,7 @@ Primary references checked on 2026-11-19:
 - [x] Photo Picker multi-image insertion and SAF image file import; source bytes copied into private storage.
 - [x] Independent image objects with document-mm positions, move, pinch resize, rotation gesture/control, corner resize handle, and non-destructive crop rectangle editor.
 - [x] Single and multi-selection; group move/resize/rotation, duplicate/delete, left alignment, and layer ordering.
-- [x] Insert a selected PDF page as a cached, editable image object while retaining open-as-document import.
+- [x] Import all pages of a PDF as a new sequence of A4 pages, with one cached, editable PDF-backed image object per page, while retaining open-as-document import.
 - [x] Keep image content and its selection boundary under the same stable object node and transform state.
 - [x] Independent text boxes with edit, font size, alignment, colour, move, resize, duplicate, and delete.
 - [x] Bounded metadata-only undo/redo history; a continuous gesture is committed as one history operation.

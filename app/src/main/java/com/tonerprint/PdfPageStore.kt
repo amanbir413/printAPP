@@ -46,6 +46,12 @@ internal object PdfPageStore {
         renderer.openPage(pageIndex).use { page -> page.width to page.height }
     }
 
+    fun allPageDimensions(file: File): List<Pair<Int, Int>> = openRenderer(file).use { renderer ->
+        (0 until renderer.pageCount).map { index ->
+            renderer.openPage(index).use { page -> page.width to page.height }
+        }
+    }
+
     fun render(file: File, pageIndex: Int, targetWidth: Int = 1200): Bitmap {
         val cacheKey = PdfPageRenderKey(file.absolutePath, pageIndex, targetWidth)
         renderedPages.get(cacheKey)?.let { return it }

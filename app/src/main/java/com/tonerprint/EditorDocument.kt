@@ -58,9 +58,40 @@ class EditorDocument(initialTitle: String = "Untitled document") {
         redoStack.clear()
     }
 
+    fun replaceWithPdfObjects(sourcePath: String, pageDimensions: List<Pair<Int, Int>>, newTitle: String) {
+        val importedPages = createPdfObjectPages(sourcePath, pageDimensions)
+        pages.clear()
+        pages.addAll(importedPages)
+        title = newTitle
+        undoStack.clear()
+        redoStack.clear()
+    }
+
     private fun restore(snapshot: DocumentSnapshot) {
         pages.clear()
         pages.addAll(snapshot.pages)
         title = snapshot.title
+    }
+}
+
+/** Creates one centered, proportionally fitted PDF-backed image object on each blank A4 page. */
+fun createPdfObjectPages(sourcePath: String, pageDimensions: List<Pair<Int, Int>>): List<PageModel> {
+    require(sourcePath.isNotBlank()) { "PDF source path is required." }
+    require(pageDimensions.isNotEmpty()) { "This PDF has no pages." }
+    return pageDimensions.mapIndexed { pageIndex, (sourceWidth, sourceHeight) ->
+        require(sourceWidth > 0 && sourceHeight > 0) { "PDF page ${pageIndex + 1} has invalid dimensions." }
+        val scale = minOf(180f / sourceWidth, 240f / sourceHeight)
+        val width = sourceWidth * scale
+        val height = sourceHeight * scale
+        PageModel(objects = listOf(ImageObject(
+            assetPath = sourcePath,
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
+            xMm = (A4_WIDTH_MM - width) / 2f,
+            yMm = (A4_HEIGHT_MM - height) / 2f,
+            widthMm = width,
+            heightMm = height,
+            sourcePdfPageIndex = pageIndex,
+        )))
     }
 }

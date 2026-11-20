@@ -67,7 +67,6 @@ class MainActivity : ComponentActivity() {
     private var sourcePdf: File? = null
     private var selectedPage by mutableIntStateOf(0)
     private var rendered by mutableStateOf<Bitmap?>(null)
-    private var pdfInsertSource by mutableStateOf<PdfInsertSource?>(null)
     private var message by mutableStateOf<String?>(null)
     private var showMargins by mutableStateOf(true)
 
@@ -78,8 +77,8 @@ class MainActivity : ComponentActivity() {
                 val importPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                     if (uri != null) importDocument(uri)
                 }
-                val insertPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    if (uri != null) preparePdfObject(uri)
+                val importPdfObjects = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) importPdfPagesAsObjects(uri)
                 }
                 val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
                     if (uris.isNotEmpty()) importImages(uris)
@@ -91,10 +90,7 @@ class MainActivity : ComponentActivity() {
                     document = document, selectedPage = selectedPage, preview = rendered,
                     showMargins = showMargins, message = message,
                     onOpenPdfDocument = { importPdf.launch(arrayOf("application/pdf")) },
-                    onInsertPdf = { insertPdf.launch(arrayOf("application/pdf")) },
-                    pdfInsertSource = pdfInsertSource,
-                    onDismissPdfInsert = { pdfInsertSource = null },
-                    onInsertPdfPage = { pageIndex -> insertPdfPage(pageIndex) },
+                    onImportPdfObjects = { importPdfObjects.launch(arrayOf("application/pdf")) },
                     onPickGallery = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onPickFiles = { imageFiles.launch(arrayOf("image/*")) },
                     onSelectPage = { selectPage(it) },
@@ -165,48 +161,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun preparePdfObject(uri: Uri) {
+    private fun importPdfPagesAsObjects(uri: Uri) {
         lifecycleScope.launch {
             var imported: File? = null
             try {
                 imported = withContext(Dispatchers.IO) {
                     PdfPageStore.importPdf(uri, contentResolver, File(filesDir, "pdf-objects"))
                 }
-                val count = withContext(Dispatchers.IO) { PdfPageStore.pageCount(imported!!) }
-                require(count > 0) { "This PDF has no pages." }
-                pdfInsertSource = PdfInsertSource(imported!!.absolutePath, count, uri.lastPathSegment?.substringAfterLast('/') ?: "PDF")
+                val dimensions = withContext(Dispatchers.IO) { PdfPageStore.allPageDimensions(imported!!) }
+                require(dimensions.isNotEmpty()) { "This PDF has no pages." }
+                val displayName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported PDF"
+                val previousSource = sourcePdf
+                document.replaceWithPdfObjects(imported!!.absolutePath, dimensions, displayName)
+                sourcePdf = null
+                previousSource?.delete()
+                selectedPage = 0
+                rendered = null
+                message = "Imported all ${dimensions.size} PDF pages as editable objects on separate A4 pages."
             } catch (error: Exception) {
-                imported?.delete()
-                message = "Could not prepare PDF pages: ${error.message ?: "unsupported or damaged file"}"
+                imported?.takeIf { it != sourcePdf && document.pages.none { page -> page.objects.any { obj -> (obj as? ImageObject)?.assetPath == it.absolutePath } } }?.delete()
+                message = "Could not import PDF pages as objects: ${error.message ?: "unsupported or damaged file"}"
             }
-        }
-    }
-
-    private fun insertPdfPage(pageIndex: Int): String? {
-        val source = pdfInsertSource ?: return null
-        if (pageIndex !in 0 until source.pageCount) return null
-        return runCatching {
-            val file = File(source.path)
-            val (sourceWidth, sourceHeight) = PdfPageStore.pageDimensions(file, pageIndex)
-            val scale = minOf(180f / sourceWidth, 240f / sourceHeight)
-            val width = sourceWidth * scale
-            val height = sourceHeight * scale
-            val obj = ImageObject(
-                assetPath = file.absolutePath,
-                sourceWidth = sourceWidth,
-                sourceHeight = sourceHeight,
-                xMm = (A4_WIDTH_MM - width) / 2f,
-                yMm = (A4_HEIGHT_MM - height) / 2f,
-                widthMm = width,
-                heightMm = height,
-                sourcePdfPageIndex = pageIndex,
-            )
-            document.addObject(selectedPage, obj)
-            message = "Inserted PDF page ${pageIndex + 1} as an editable object."
-            obj.id
-        }.getOrElse { error ->
-            message = "Could not render PDF page: ${error.message ?: "unsupported or damaged file"}"
-            null
         }
     }
 
@@ -249,7 +224,6 @@ class MainActivity : ComponentActivity() {
 
 }
 
-private data class PdfInsertSource(val path: String, val pageCount: Int, val displayName: String)
 @Composable
 private fun TonerPrintTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme(
@@ -261,8 +235,7 @@ private fun TonerPrintTheme(content: @Composable () -> Unit) {
 @Composable
 private fun EditorScreen(
     document: EditorDocument, selectedPage: Int, preview: Bitmap?, showMargins: Boolean, message: String?,
-    onOpenPdfDocument: () -> Unit, onInsertPdf: () -> Unit, pdfInsertSource: PdfInsertSource?,
-    onDismissPdfInsert: () -> Unit, onInsertPdfPage: (Int) -> String?,
+    onOpenPdfDocument: () -> Unit, onImportPdfObjects: () -> Unit,
     onPickGallery: () -> Unit, onPickFiles: () -> Unit,
     onSelectPage: (Int) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onAddPage: () -> Unit, onDeletePage: () -> Unit, onMargins: () -> Unit, onClearMessage: () -> Unit
@@ -456,7 +429,6 @@ private fun EditorScreen(
 
             LazyRow(Modifier.fillMaxWidth().height(56.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 item { ActionButton("Image", Icons.Default.AddPhotoAlternate, { showImageSource = true }) }
-                item { ActionButton("Insert PDF", Icons.Default.PictureAsPdf, onInsertPdf) }
                 item { ActionButton("Add text", Icons.Default.TextFields, {
                     val obj = TextObject(text = "Tap to edit", xMm = 30f, yMm = 35f)
                     document.addObject(selectedPage, obj)
@@ -496,9 +468,9 @@ private fun EditorScreen(
     if (showPdfImportOptions) AlertDialog(
         onDismissRequest = { showPdfImportOptions = false },
         title = { Text("Choose PDF action") },
-        text = { Text("Open a multi-page PDF document or insert one of its pages as an editable object on this A4 page.") },
+        text = { Text("Open every PDF page as a fixed document background, or import every page as an editable object on its own A4 page.") },
         confirmButton = { TextButton(onClick = { showPdfImportOptions = false; onOpenPdfDocument() }) { Text("Open PDF as document") } },
-        dismissButton = { TextButton(onClick = { showPdfImportOptions = false; onInsertPdf() }) { Text("Insert PDF page") } }
+        dismissButton = { TextButton(onClick = { showPdfImportOptions = false; onImportPdfObjects() }) { Text("Import all pages as objects") } }
     )
     if (showImageSource) AlertDialog(
         onDismissRequest = { showImageSource = false },
@@ -507,19 +479,6 @@ private fun EditorScreen(
         confirmButton = { TextButton(onClick = { showImageSource = false; onPickGallery() }) { Text("Photo picker") } },
         dismissButton = { TextButton(onClick = { showImageSource = false; onPickFiles() }) { Text("Browse files") } }
     )
-    pdfInsertSource?.let { source ->
-        PdfPageInsertDialog(
-            source = source,
-            onDismiss = onDismissPdfInsert,
-            onInsert = { pageIndex ->
-                onInsertPdfPage(pageIndex)?.let { id ->
-                    selectedIds.clear()
-                    selectedIds.add(id)
-                    onDismissPdfInsert()
-                }
-            },
-        )
-    }
     showCropDialog?.let { image ->
         CropEditorDialog(image, onCancel = { showCropDialog = null }, onApply = { crop ->
             val before = document.snapshot()
@@ -582,42 +541,6 @@ private fun EditorScreen(
             showTextDialog = null
         })
     }
-}
-
-@Composable
-private fun PdfPageInsertDialog(source: PdfInsertSource, onDismiss: () -> Unit, onInsert: (Int) -> Unit) {
-    var pageText by remember(source.path) { mutableStateOf("1") }
-    val selectedIndex = pageText.toIntOrNull()?.minus(1)?.takeIf { it in 0 until source.pageCount }
-    val preview by produceState<Bitmap?>(null, source.path, selectedIndex) {
-        value = selectedIndex?.let { index ->
-            withContext(Dispatchers.IO) {
-                val renderedPage = PdfPageStore.render(File(source.path), index, 720)
-                ImageProcessingEngine.processBitmap(renderedPage, maxDimension = 720)
-            }
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Insert PDF page") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(source.displayName, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                OutlinedTextField(
-                    value = pageText,
-                    onValueChange = { entered -> pageText = entered.filter(Char::isDigit).take(6) },
-                    label = { Text("Page number (1–${source.pageCount})") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                )
-                Text("Page ${selectedIndex?.plus(1) ?: "—"} of ${source.pageCount}", style = MaterialTheme.typography.labelSmall)
-                preview?.let { bitmap ->
-                    Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { selectedIndex?.let(onInsert) }, enabled = selectedIndex != null) { Text("Insert as object") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable

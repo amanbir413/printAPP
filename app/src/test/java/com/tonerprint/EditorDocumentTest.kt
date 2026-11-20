@@ -129,6 +129,84 @@ class EditorDocumentTest {
         assertEquals(2, document.pages[0].objects.size)
     }
 
+    @Test fun onePagePdfObjectImportCreatesOneCenteredEditableObjectOnOneWhiteA4Page() {
+        val document = EditorDocument()
+        document.addObject(0, image("discarded"))
+        document.replaceWithPdfObjects("private/pdf-objects/one.pdf", listOf(595 to 842), "One page")
+
+        assertEquals("One page", document.title)
+        assertEquals(1, document.pages.size)
+        val page = document.pages.single()
+        assertEquals(null, page.sourcePage)
+        val obj = page.objects.single() as ImageObject
+        assertEquals(0, obj.sourcePdfPageIndex)
+        assertEquals("private/pdf-objects/one.pdf", obj.assetPath)
+        assertEquals(595, obj.sourceWidth)
+        assertEquals(842, obj.sourceHeight)
+        assertEquals(A4_WIDTH_MM / 2f, obj.xMm + obj.widthMm / 2f, .0001f)
+        assertEquals(A4_HEIGHT_MM / 2f, obj.yMm + obj.heightMm / 2f, .0001f)
+        assertTrue(obj.widthMm <= 180.01f && obj.heightMm <= 240.01f)
+        assertEquals(595f / 842f, obj.widthMm / obj.heightMm, .0001f)
+        assertFalse(document.canUndo)
+    }
+
+    @Test fun fivePagePdfObjectImportMapsEveryPageInOrderWithoutStackingAndFitsLandscape() {
+        val dimensions = listOf(595 to 842, 842 to 595, 600 to 900, 900 to 600, 700 to 700)
+        val document = EditorDocument()
+        document.replaceWithPdfObjects("private/pdf-objects/five.pdf", dimensions, "Five pages")
+        val pages = document.pages
+
+        assertEquals(5, pages.size)
+        pages.forEachIndexed { index, page ->
+            assertEquals(null, page.sourcePage)
+            assertEquals(1, page.objects.size)
+            val obj = page.objects.single() as ImageObject
+            assertEquals(index, obj.sourcePdfPageIndex)
+            assertEquals(dimensions[index].first, obj.sourceWidth)
+            assertEquals(dimensions[index].second, obj.sourceHeight)
+            assertEquals(A4_WIDTH_MM / 2f, obj.xMm + obj.widthMm / 2f, .0001f)
+            assertEquals(A4_HEIGHT_MM / 2f, obj.yMm + obj.heightMm / 2f, .0001f)
+            assertEquals(obj.sourceWidth.toFloat() / obj.sourceHeight, obj.widthMm / obj.heightMm, .0001f)
+            assertTrue(obj.widthMm <= 180.01f && obj.heightMm <= 240.01f)
+        }
+        assertNotEquals(pages[0].objects.single(), pages[1].objects.single())
+        assertTrue((pages[1].objects.single() as ImageObject).widthMm > (pages[1].objects.single() as ImageObject).heightMm)
+    }
+
+    @Test fun pdfObjectImportRejectsEmptyOrInvalidMetadataWithoutCreatingPartialSequence() {
+        assertTrue(runCatching { createPdfObjectPages("private/source.pdf", emptyList()) }.isFailure)
+        assertTrue(runCatching { createPdfObjectPages("private/source.pdf", listOf(600 to 0, 600 to 800)) }.isFailure)
+    }
+
+    @Test fun replacingWithPdfBackgroundDocumentKeepsAllPagesAsFixedBackgroundsInOrder() {
+        val document = EditorDocument()
+        document.replaceWithPdf(5, "Background PDF")
+        assertEquals(5, document.pages.size)
+        document.pages.forEachIndexed { index, page ->
+            assertEquals(index, page.sourcePage)
+            assertTrue(page.objects.isEmpty())
+        }
+        assertEquals("Background PDF", document.title)
+    }
+
+    @Test fun pdfObjectCropFadeInversionAndUndoRedoRetainSourcePageAndProportions() {
+        val document = EditorDocument()
+        document.replaceWithPdfObjects("private/pdf-objects/source.pdf", listOf(1200 to 800), "PDF")
+        val initial = document.pages.single().objects.single() as ImageObject
+        val cropped = EditorCommands.cropImage(initial, CropRect(.1f, .1f, .8f, .9f))
+        val before = document.snapshot()
+        document.updateObject(0, initial.id) { cropped.copy(processing = ProcessingParameters(fadePercent = 65, invert = true)) }
+        document.record(before)
+        val changed = document.pages.single().objects.single() as ImageObject
+        assertEquals(0, changed.sourcePdfPageIndex)
+        assertEquals(ProcessingParameters(65, true), changed.processing)
+        assertEquals(changed.crop.pixelBounds(changed.sourceWidth, changed.sourceHeight).aspectRatio, changed.widthMm / changed.heightMm, .0001f)
+        document.undo()
+        assertEquals(initial, document.pages.single().objects.single())
+        document.redo()
+        assertEquals(changed, document.pages.single().objects.single())
+    }
+
     @Test fun pdfBackgroundRenderKeyDoesNotDependOnObjectGestureState() {
         val first = PdfPageRenderKey("private/document.pdf", pageIndex = 7, targetWidth = 1200)
         val movedAndRotated = image("moving").copy(xMm = 94f, yMm = 120f, rotationDegrees = 90f)

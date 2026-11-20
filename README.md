@@ -22,6 +22,6 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 - Preview is recalculated from source content. Apply creates one undo entry; reset restores the default grayscale appearance.
 - OCR, text-preservation modes, and text masks have been removed with their dependencies.
 
-PDFs can be opened as multipage documents with fixed page backgrounds or inserted one page at a time as independent editable objects. Inserted PDF sources are retained in app-private storage; rendered pages use a bounded cache and are not rerendered during ordinary object gestures.
+PDF import is available from the top-right PDF menu in two modes. “Open PDF as document” creates one page per source page with fixed PDF backgrounds. “Import all pages as objects” creates a new A4 document sequence with exactly one independently editable PDF-backed image object on each corresponding page. PDF sources are retained in app-private storage, and rendered page previews use a bounded cache so gestures do not trigger repeated PDF rasterization.
 
 PDF export, editable project persistence, and guided duplex printing have not been implemented. Page processing is an in-app preview and does not rewrite the original PDF. Embedded PDF objects are not individually extracted. No emulator or connected-device tests are run; physical-device testing is the user's responsibility.

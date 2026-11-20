@@ -48,11 +48,11 @@ Primary references checked on 2026-11-19:
 - [x] Unit coverage for object history, per-page storage, crop constraints, and A4 coordinate scale.
 - [ ] Manual interaction verification on a physical Android device; physical-device testing is delegated to the user. Automated checks here are limited to Gradle builds and lightweight JVM unit tests.
 
-### Milestone 3 — Processing
+### Milestone 3 — Unified toner saver
 
-- [x] Non-destructive image, region, and full-page adjustment parameters with darkness, brightness, contrast, grayscale, inversion, sharpness, opacity, reset, preview, cancel, apply, and history.
+- [x] Non-destructive grayscale-first image, region, and full-page processing with one fade slider, optional inversion, preview, reset, cancel, apply, and history.
 - [x] A4-mm region selectors with presets, multi-selection, move, edge/corner resize, delete/clear, and exact outside-region pixel preservation.
-- [x] Image-only text protection using editable text-object bounds, PDF text bounds from Android API 35+, bundled offline Latin/Devanagari OCR, and user-added/removable masks.
+- [x] Remove OCR, text-preservation modes, text masks, and their dependencies; all content in a selected target is treated uniformly.
 - [x] Full-page target and strict full-page-only Apply to all pages control.
 - [ ] Physical-device review of the new UI and processing results; performed by the user.
 
@@ -80,10 +80,10 @@ Milestone 2 editing state is session-only: app process death discards page/objec
 
 Verification run: `.\gradlew.bat testDebugUnitTest` passed (14 tests, 0 failures); `.\gradlew.bat assembleDebug` passed. APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Milestone 3 page adjustments are non-destructive editor previews; they do not rewrite or export PDF content. `PdfRenderer` can return digital text bounds on API 35+, but does not expose embedded image pixels or placements. Older Android versions and flattened pages use on-device OCR; masks are approximate and require review. Full project persistence is planned for Milestone 4.
+Milestone 3 page adjustments are non-destructive editor previews; they do not rewrite or export PDF content. `PdfRenderer` renders each original page, then the shared pixel engine converts the visible composition to grayscale and applies inversion/fade. Embedded PDF objects are not individually extracted or rewritten. Full project persistence is planned for Milestone 4.
 
 ## Milestone 3 verification
 
-- `.\gradlew.bat testDebugUnitTest`: passed (23 JVM tests, 0 failures).
-- `.\gradlew.bat assembleDebug`: passed; APK is `app/build/outputs/apk/debug/app-debug.apk` (63,938,854 bytes). The bundled offline OCR models contribute to the APK size.
+- JVM unit tests cover fade math, grayscale, inversion ordering, alpha, region bounds, and processing history.
+- Current APK size and build results are recorded in the delivery summary.
 - No emulator or connected-device tests are run. Physical-device testing remains the user's responsibility.

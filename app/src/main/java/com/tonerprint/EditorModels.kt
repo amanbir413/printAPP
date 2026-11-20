@@ -52,9 +52,6 @@ data class ImageObject(
     val crop: CropRect = CropRect(),
     val processing: ProcessingParameters = ProcessingParameters(),
     val opacityPercent: Int = 100,
-    val detectedTextRegions: List<DetectedTextRegion> = emptyList(),
-    val excludedDetectedTextIds: Set<String> = emptySet(),
-    val protectedTextRegions: List<NormalizedRect> = emptyList(),
 ) : EditableObject
 
 data class TextObject(
@@ -76,26 +73,15 @@ data class PageModel(
     val sourcePage: Int? = null,
     val objects: List<EditableObject> = emptyList(),
     val regions: List<ProcessingRegion> = emptyList(),
-    val protectedTextRegions: List<NormalizedRect> = emptyList(),
-    val detectedTextRegions: List<DetectedTextRegion> = emptyList(),
-    val excludedDetectedTextIds: Set<String> = emptySet(),
-    val textDetectionAttempted: Boolean = false,
-    val textDetectionComplete: Boolean = false,
-    val textDetectionFailed: Boolean = false,
     val pageProcessing: ProcessingParameters? = null,
     val regionProcessing: Map<String, ProcessingParameters> = emptyMap(),
 )
 
 data class ProcessingParameters(
-    val darknessPercent: Int = 100,
-    val brightness: Int = 0,
-    val contrastPercent: Int = 100,
-    val grayscale: Boolean = false,
+    val fadePercent: Int = 0,
     val invert: Boolean = false,
-    val sharpnessPercent: Int = 0,
-    val imageOnly: Boolean = false,
 ) {
-    fun reset() = ProcessingParameters(imageOnly = imageOnly)
+    fun reset() = ProcessingParameters()
 }
 
 data class NormalizedRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -118,12 +104,5 @@ data class ProcessingRegion(
         (rightMm / A4_WIDTH_MM).coerceIn(0f, 1f), (bottomMm / A4_HEIGHT_MM).coerceIn(0f, 1f),
     ).constrained()
 }
-
-data class DetectedTextRegion(
-    val bounds: NormalizedRect,
-    val source: TextDetectionSource,
-    val id: String = "${source.name}:${(bounds.left * 10_000).roundToInt()}:${(bounds.top * 10_000).roundToInt()}:${(bounds.right * 10_000).roundToInt()}:${(bounds.bottom * 10_000).roundToInt()}",
-)
-enum class TextDetectionSource { PdfText, OnDeviceOcr, Manual }
 
 data class DocumentSnapshot(val pages: List<PageModel>, val title: String)

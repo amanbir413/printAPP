@@ -1,68 +1,80 @@
 package com.tonerprint
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImageProcessingEngineTest {
-    private fun gray(value: Int) = (0xFF shl 24) or (value shl 16) or (value shl 8) or value
+    private fun gray(value: Int, alpha: Int = 255) = (alpha shl 24) or (value shl 16) or (value shl 8) or value
+    private fun value(pixel: Int) = pixel and 255
 
-    @Test fun unchangedDarknessPreservesPixelsExactly() {
-        val source = PixelFrame(3, 1, intArrayOf(gray(0), gray(80), gray(255)))
+    @Test fun fadeZeroReturnsOriginalValuesAsGrayscale() {
+        val source = PixelFrame(3, 1, intArrayOf(gray(0), gray(128), gray(255)))
         assertTrue(source.pixels.contentEquals(ImageProcessingEngine.process(source, ProcessingParameters()).pixels))
     }
 
-    @Test fun reducedDarknessMovesDarkPixelsTowardWhiteAndZeroBecomesWhite() {
-        val source = PixelFrame(2, 1, intArrayOf(gray(0), gray(80)))
-        val moderate = ImageProcessingEngine.process(source, ProcessingParameters(darknessPercent = 60))
-        assertTrue((moderate.pixels[0] and 255) in 100..103)
-        assertTrue((moderate.pixels[1] and 255) > 80)
-        val white = ImageProcessingEngine.process(source, ProcessingParameters(darknessPercent = 0))
-        assertEquals(gray(255), white.pixels[0]); assertEquals(gray(255), white.pixels[1])
+    @Test fun fadePercentagesMatchExactBlackFormula() {
+        val source = PixelFrame(1, 1, intArrayOf(gray(0)))
+        listOf(0 to 0, 20 to 51, 40 to 102, 60 to 153, 80 to 204, 100 to 255).forEach { (fade, expected) ->
+            assertEquals("fade=$fade", expected, value(ImageProcessingEngine.process(source, ProcessingParameters(fadePercent = fade)).pixels.single()))
+        }
     }
 
-    @Test fun inversionAndGrayscaleOperateOnChannels() {
-        val source = PixelFrame(2, 1, intArrayOf(0xFF000000.toInt(), 0xFFFF0000.toInt()))
-        val inverted = ImageProcessingEngine.process(source, ProcessingParameters(invert = true))
-        assertEquals(0xFFFFFFFF.toInt(), inverted.pixels[0]); assertEquals(0xFF00FFFF.toInt(), inverted.pixels[1])
-        val gray = ImageProcessingEngine.process(PixelFrame(1, 1, intArrayOf(0xFFFF0000.toInt())), ProcessingParameters(grayscale = true))
-        assertEquals(gray.pixels[0] ushr 16 and 255, gray.pixels[0] ushr 8 and 255)
-        assertEquals(gray.pixels[0] ushr 8 and 255, gray.pixels[0] and 255)
-        assertEquals(76, gray.pixels[0] and 255)
+    @Test fun fadeMovesGrayTowardWhiteAndLeavesWhiteUnchanged() {
+        val source = PixelFrame(2, 1, intArrayOf(gray(128), gray(255)))
+        val output = ImageProcessingEngine.process(source, ProcessingParameters(fadePercent = 50)).pixels
+        assertEquals(192, value(output[0]))
+        assertEquals(gray(255), output[1])
     }
 
-    @Test fun brightnessContrastAndResetAreWellDefined() {
-        val source = PixelFrame(1, 1, intArrayOf(gray(80)))
-        assertTrue((ImageProcessingEngine.process(source, ProcessingParameters(brightness = 20)).pixels[0] and 255) > 80)
-        assertTrue((ImageProcessingEngine.process(source, ProcessingParameters(contrastPercent = 200)).pixels[0] and 255) < 80)
-        assertEquals(ProcessingParameters(imageOnly = true), ProcessingParameters(40, 20, 170, true, true, 80, true).reset())
+    @Test fun inversionIsTrueGrayscaleAndHappensBeforeFade() {
+        val source = PixelFrame(2, 1, intArrayOf(gray(0), gray(255)))
+        val inverted = ImageProcessingEngine.process(source, ProcessingParameters(invert = true)).pixels
+        assertEquals(gray(255), inverted[0]); assertEquals(gray(0), inverted[1])
+        val faded = ImageProcessingEngine.process(source, ProcessingParameters(invert = true, fadePercent = 50)).pixels
+        assertEquals(gray(255), faded[0]); assertEquals(gray(128), faded[1])
     }
 
-    @Test fun sourceIsNotMutatedAndIdenticalInputsAreDeterministic() {
-        val original = intArrayOf(gray(20), gray(150), gray(240))
-        val source = PixelFrame(3, 1, original)
-        val params = ProcessingParameters(darknessPercent = 72, brightness = 5, contrastPercent = 115, grayscale = true, sharpnessPercent = 20)
-        val a = ImageProcessingEngine.process(source, params)
-        val b = ImageProcessingEngine.process(source, params)
-        assertNotSame(source.pixels, a.pixels)
-        assertTrue(original.contentEquals(source.pixels))
-        assertTrue(a.pixels.contentEquals(b.pixels))
-        assertNotEquals(original.toList(), a.pixels.toList())
+    @Test fun alphaIsPreservedAndColorUsesPerceivedLuminance() {
+        val translucentRed = 0x7FFF0000
+        val result = ImageProcessingEngine.process(PixelFrame(1, 1, intArrayOf(translucentRed)), ProcessingParameters()).pixels.single()
+        assertEquals(127, result ushr 24 and 255)
+        assertEquals(54, value(result))
+        assertEquals(value(result), result ushr 16 and 255)
+        assertEquals(value(result), result ushr 8 and 255)
     }
 
-    @Test fun processingRegionsAndProtectedTextLeaveOtherPixelsBitExact() {
-        val source = PixelFrame(4, 1, IntArray(4) { gray(0) })
-        val result = ImageProcessingEngine.process(
-            source, ProcessingParameters(darknessPercent = 0),
-            regions = listOf(NormalizedRect(.25f, 0f, .75f, 1f)),
-            protected = listOf(NormalizedRect(.25f, 0f, .5f, 1f)),
-        )
-        assertEquals(gray(0), result.pixels[0])
-        assertEquals(gray(0), result.pixels[1])
-        assertEquals(gray(255), result.pixels[2])
-        assertEquals(gray(0), result.pixels[3])
+    @Test fun processingNeverMutatesSourceAndEachPreviewStartsFromSource() {
+        val pixels = intArrayOf(0xFF123456.toInt(), gray(0), gray(255))
+        val source = PixelFrame(3, 1, pixels)
+        val twenty = ImageProcessingEngine.process(source, ProcessingParameters(fadePercent = 20))
+        val sixty = ImageProcessingEngine.process(source, ProcessingParameters(fadePercent = 60))
+        assertEquals(gray(153), sixty.pixels[1])
+        assertTrue(source.pixels.contentEquals(pixels))
+        assertNotSame(source.pixels, twenty.pixels)
+        assertTrue(sixty.pixels.contentEquals(ImageProcessingEngine.process(source, ProcessingParameters(fadePercent = 60)).pixels))
+    }
+
+    @Test fun selectedRegionAndMultipleRegionsLeaveOutsidePixelsUnchanged() {
+        val source = PixelFrame(6, 1, IntArray(6) { gray(0) })
+        val output = ImageProcessingEngine.process(source, ProcessingParameters(fadePercent = 100), listOf(
+            NormalizedRect(1f / 6, 0f, 2f / 6, 1f), NormalizedRect(4f / 6, 0f, 5f / 6, 1f)
+        )).pixels
+        assertEquals(listOf(0, 255, 0, 0, 255, 0), output.map(::value))
+    }
+
+    @Test fun everyDefaultProcessedColorBecomesGrayscaleAndParametersHaveNoGrayscaleSwitch() {
+        val output = ImageProcessingEngine.process(PixelFrame(1, 1, intArrayOf(0xFF36B2E0.toInt())), ProcessingParameters()).pixels.single()
+        assertEquals(output ushr 16 and 255, output ushr 8 and 255)
+        assertEquals(output ushr 8 and 255, output and 255)
+        assertFalse(ProcessingParameters().invert)
+        assertEquals(0, ProcessingParameters().fadePercent)
+    }
+
+    @Test fun resetReturnsTheDefaultGrayscaleAppearance() {
+        assertEquals(ProcessingParameters(), ProcessingParameters(fadePercent = 73, invert = true).reset())
     }
 
     @Test fun regionCoordinatesRemainDocumentRelativeAndApplyAllIsFullPageOnly() {
@@ -75,7 +87,7 @@ class ImageProcessingEngineTest {
         assertEquals(150f, clamped.leftMm); assertEquals(237f, clamped.topMm)
         assertEquals(210f, clamped.rightMm); assertEquals(297f, clamped.bottomMm)
         assertTrue(applyToAllPagesAllowed(ProcessingTarget.FullPage))
-        assertTrue(!applyToAllPagesAllowed(ProcessingTarget.Regions))
-        assertTrue(!applyToAllPagesAllowed(ProcessingTarget.Image))
+        assertFalse(applyToAllPagesAllowed(ProcessingTarget.Regions))
+        assertFalse(applyToAllPagesAllowed(ProcessingTarget.Image))
     }
 }

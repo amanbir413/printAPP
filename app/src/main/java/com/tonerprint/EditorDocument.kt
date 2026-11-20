@@ -19,11 +19,6 @@ class EditorDocument(initialTitle: String = "Untitled document") {
         undoStack += before
         if (undoStack.size > 80) undoStack.removeAt(0)
         redoStack.clear()
-        pages.indices.forEach { index ->
-            val oldObjects = before.pages.getOrNull(index)?.objects?.map(::withoutDetectionMetadata)
-            val newObjects = pages.getOrNull(index)?.objects?.map(::withoutDetectionMetadata)
-            if (oldObjects != newObjects) updatePage(index) { it.copy(textDetectionAttempted = false, textDetectionComplete = false, textDetectionFailed = false) }
-        }
     }
 
     fun updatePage(index: Int, transform: (PageModel) -> PageModel) {
@@ -68,9 +63,4 @@ class EditorDocument(initialTitle: String = "Untitled document") {
         pages.addAll(snapshot.pages)
         title = snapshot.title
     }
-}
-
-private fun withoutDetectionMetadata(obj: EditableObject): EditableObject = when (obj) {
-    is ImageObject -> obj.copy(detectedTextRegions = emptyList(), excludedDetectedTextIds = emptySet(), protectedTextRegions = emptyList())
-    is TextObject -> obj
 }

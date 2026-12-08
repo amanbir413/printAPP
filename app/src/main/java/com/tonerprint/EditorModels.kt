@@ -73,11 +73,15 @@ enum class TextAlignment { Start, Center, End }
 
 data class PageModel(
     val sourcePage: Int? = null,
+    val widthMm: Float = A4_WIDTH_MM,
+    val heightMm: Float = A4_HEIGHT_MM,
     val objects: List<EditableObject> = emptyList(),
     val regions: List<ProcessingRegion> = emptyList(),
     val pageProcessing: ProcessingParameters? = null,
     val regionProcessing: Map<String, ProcessingParameters> = emptyMap(),
-)
+) {
+    init { require(widthMm.isFinite() && heightMm.isFinite() && widthMm > 0f && heightMm > 0f) { "Page dimensions must be finite positive millimetres." } }
+}
 
 data class ProcessingParameters(
     val fadePercent: Int = 0,
@@ -101,9 +105,9 @@ data class ProcessingRegion(
     val rightMm: Float,
     val bottomMm: Float,
 ) {
-    fun normalized() = NormalizedRect(
-        (leftMm / A4_WIDTH_MM).coerceIn(0f, 1f), (topMm / A4_HEIGHT_MM).coerceIn(0f, 1f),
-        (rightMm / A4_WIDTH_MM).coerceIn(0f, 1f), (bottomMm / A4_HEIGHT_MM).coerceIn(0f, 1f),
+    fun normalized(pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM) = NormalizedRect(
+        (leftMm / pageWidthMm).coerceIn(0f, 1f), (topMm / pageHeightMm).coerceIn(0f, 1f),
+        (rightMm / pageWidthMm).coerceIn(0f, 1f), (bottomMm / pageHeightMm).coerceIn(0f, 1f),
     ).constrained()
 }
 

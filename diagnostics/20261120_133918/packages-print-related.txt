@@ -1,0 +1,7 @@
+﻿package:/system/priv-app/BuiltInPrintService/BuiltInPrintService.apk=com.android.bips
+package:/data/app/~~N34o8Ibe8PP2Ic37SDhHLQ==/jp.co.canon.bsd.ad.pixmaprint-_iT0KGaC6vH3MtA-cEKTAg==/base.apk=jp.co.canon.bsd.ad.pixmaprint
+package:/system/app/GooglePrintRecommendationService/GooglePrintRecommendationService.apk=com.google.android.printservice.recommendation
+package:/vendor/app/SensorTestTool/SensorTestTool.apk=com.fingerprints.sensortesttool
+package:/data/app/~~yjv98EylCSiJNypxpsdf4A==/jp.co.canon.android.printservice.plugin-L_FVo3jNPfjwLWfSgTBCTQ==/base.apk=jp.co.canon.android.printservice.plugin
+package:/system_ext/app/MiuiPrintSpooler/MiuiPrintSpooler.apk=com.android.printspooler
+package:/data/app/~~_ShzGHfYkvkOzd_DnbOD-g==/com.tonerprint-H2b47WxAwDIUy6wtrOe0MA==/base.apk=com.tonerprint

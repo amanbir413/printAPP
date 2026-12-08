@@ -16,8 +16,10 @@ data class PageViewportTransform(
     val density: Float,
     val zoom: Float,
     val panPx: Offset,
+    val pageWidthMm: Float = A4_WIDTH_MM,
+    val pageHeightMm: Float = A4_HEIGHT_MM,
 ) {
-    private val dpPerMm get() = pageWidthDp / A4_WIDTH_MM
+    private val dpPerMm get() = pageWidthDp / pageWidthMm
 
     fun screenToDocument(screenPx: Offset): Offset {
         val pageLocalDp = Offset(
@@ -65,24 +67,60 @@ fun clampObjectOrigin(positionMm: Float, pageExtentMm: Float, objectExtentMm: Fl
     return positionMm.coerceIn(0f, maximum)
 }
 
+/**
+ * Clamps the unrotated object origin so its rotated visual bounds can reach the page edges.
+ * The object is rotated about its center, so its visible AABB may extend beyond its stored
+ * width/height. Clamping the unrotated box directly leaves a visible gap for quarter-turns.
+ */
+fun clampRotatedObjectOrigin(
+    positionMm: Float,
+    pageExtentMm: Float,
+    objectWidthMm: Float,
+    objectHeightMm: Float,
+    rotationDegrees: Float,
+    horizontal: Boolean,
+): Float {
+    require(pageExtentMm.isFinite() && pageExtentMm >= 0f)
+    require(objectWidthMm.isFinite() && objectWidthMm >= 0f)
+    require(objectHeightMm.isFinite() && objectHeightMm >= 0f)
+    require(rotationDegrees.isFinite())
+    if (!positionMm.isFinite()) return 0f
+
+    val radians = Math.toRadians(rotationDegrees.toDouble())
+    val cosAngle = abs(cos(radians))
+    val sinAngle = abs(sin(radians))
+    val ownExtent = if (horizontal) objectWidthMm.toDouble() else objectHeightMm.toDouble()
+    val rotatedExtent = if (horizontal) {
+        cosAngle * objectWidthMm + sinAngle * objectHeightMm
+    } else {
+        sinAngle * objectWidthMm + cosAngle * objectHeightMm
+    }
+    val minOrigin = (rotatedExtent - ownExtent) / 2.0
+    val maxOrigin = pageExtentMm.toDouble() - (rotatedExtent + ownExtent) / 2.0
+
+    // If the rotated bounds exceed the page, center the object; never construct an empty range.
+    if (maxOrigin < minOrigin) return ((pageExtentMm.toDouble() - ownExtent) / 2.0).toFloat()
+    return positionMm.coerceIn(minOrigin.toFloat(), maxOrigin.toFloat())
+}
+
 fun hitTestObject(objects: List<EditableObject>, pointMm: Offset): EditableObject? = objects.asReversed().firstOrNull { obj ->
     val local = objectLocalPositionMm(obj, pointMm)
     local.x in 0f..obj.widthMm && local.y in 0f..obj.heightMm
 }
 
-fun regionFromPoints(first: Offset, last: Offset): ProcessingRegion {
-    val left = minOf(first.x, last.x).coerceIn(0f, A4_WIDTH_MM - 1f)
-    val top = minOf(first.y, last.y).coerceIn(0f, A4_HEIGHT_MM - 1f)
-    val right = maxOf(first.x, last.x).coerceIn(left + 1f, A4_WIDTH_MM)
-    val bottom = maxOf(first.y, last.y).coerceIn(top + 1f, A4_HEIGHT_MM)
+fun regionFromPoints(first: Offset, last: Offset, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): ProcessingRegion {
+    val left = minOf(first.x, last.x).coerceIn(0f, pageWidthMm - 1f)
+    val top = minOf(first.y, last.y).coerceIn(0f, pageHeightMm - 1f)
+    val right = maxOf(first.x, last.x).coerceIn(left + 1f, pageWidthMm)
+    val bottom = maxOf(first.y, last.y).coerceIn(top + 1f, pageHeightMm)
     return ProcessingRegion(leftMm = left, topMm = top, rightMm = right, bottomMm = bottom)
 }
 
-fun moveRegion(region: ProcessingRegion, deltaMm: Offset): ProcessingRegion {
+fun moveRegion(region: ProcessingRegion, deltaMm: Offset, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): ProcessingRegion {
     val width = region.rightMm - region.leftMm
     val height = region.bottomMm - region.topMm
-    val left = (region.leftMm + deltaMm.x).coerceIn(0f, A4_WIDTH_MM - width)
-    val top = (region.topMm + deltaMm.y).coerceIn(0f, A4_HEIGHT_MM - height)
+    val left = (region.leftMm + deltaMm.x).coerceIn(0f, (pageWidthMm - width).coerceAtLeast(0f))
+    val top = (region.topMm + deltaMm.y).coerceIn(0f, (pageHeightMm - height).coerceAtLeast(0f))
     return region.copy(leftMm = left, topMm = top, rightMm = left + width, bottomMm = top + height)
 }
 
@@ -106,14 +144,14 @@ fun hitTestRegion(regions: List<ProcessingRegion>, selectedIds: Set<String>, poi
     return null
 }
 
-fun resizeRegion(region: ProcessingRegion, handle: RegionHandle, delta: Offset): ProcessingRegion {
-    if (handle == RegionHandle.Move) return moveRegion(region, delta)
+fun resizeRegion(region: ProcessingRegion, handle: RegionHandle, delta: Offset, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): ProcessingRegion {
+    if (handle == RegionHandle.Move) return moveRegion(region, delta, pageWidthMm, pageHeightMm)
     val minSize = 1f
     var left = region.leftMm; var top = region.topMm; var right = region.rightMm; var bottom = region.bottomMm
     if (handle in setOf(RegionHandle.Left, RegionHandle.TopLeft, RegionHandle.BottomLeft)) left = (left + delta.x).coerceIn(0f, right - minSize)
-    if (handle in setOf(RegionHandle.Right, RegionHandle.TopRight, RegionHandle.BottomRight)) right = (right + delta.x).coerceIn(left + minSize, A4_WIDTH_MM)
+    if (handle in setOf(RegionHandle.Right, RegionHandle.TopRight, RegionHandle.BottomRight)) right = (right + delta.x).coerceIn(left + minSize, pageWidthMm)
     if (handle in setOf(RegionHandle.Top, RegionHandle.TopLeft, RegionHandle.TopRight)) top = (top + delta.y).coerceIn(0f, bottom - minSize)
-    if (handle in setOf(RegionHandle.Bottom, RegionHandle.BottomLeft, RegionHandle.BottomRight)) bottom = (bottom + delta.y).coerceIn(top + minSize, A4_HEIGHT_MM)
+    if (handle in setOf(RegionHandle.Bottom, RegionHandle.BottomLeft, RegionHandle.BottomRight)) bottom = (bottom + delta.y).coerceIn(top + minSize, pageHeightMm)
     return region.copy(leftMm = left, topMm = top, rightMm = right, bottomMm = bottom)
 }
 

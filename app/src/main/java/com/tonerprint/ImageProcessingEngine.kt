@@ -41,17 +41,17 @@ object ImageProcessingEngine {
         Bitmap.createBitmap(result.pixels, width, height, Bitmap.Config.ARGB_8888)
     }
 
-    suspend fun processObjectRegions(source: Bitmap, image: ImageObject, parameters: ProcessingParameters, regions: List<NormalizedRect>): Bitmap = withContext(Dispatchers.Default) {
+    suspend fun processObjectRegions(source: Bitmap, image: ImageObject, parameters: ProcessingParameters, regions: List<NormalizedRect>, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): Bitmap = withContext(Dispatchers.Default) {
         val pixels = IntArray(source.width * source.height)
         source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
         val context = currentCoroutineContext()
-        val frame = processObjectRegionFrame(PixelFrame(source.width, source.height, pixels), image, parameters, regions) { row ->
+        val frame = processObjectRegionFrame(PixelFrame(source.width, source.height, pixels), image, parameters, regions, pageWidthMm, pageHeightMm) { row ->
             if (row and 15 == 0) context.ensureActive()
         }
         Bitmap.createBitmap(frame.pixels, frame.width, frame.height, Bitmap.Config.ARGB_8888)
     }
 
-    fun processObjectRegionFrame(source: PixelFrame, image: ImageObject, parameters: ProcessingParameters, regions: List<NormalizedRect>, onRow: (Int) -> Unit = {}): PixelFrame {
+    fun processObjectRegionFrame(source: PixelFrame, image: ImageObject, parameters: ProcessingParameters, regions: List<NormalizedRect>, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM, onRow: (Int) -> Unit = {}): PixelFrame {
         require(source.width > 0 && source.height > 0 && source.pixels.size == source.width * source.height)
         if (regions.isEmpty()) return PixelFrame(source.width, source.height, source.pixels.copyOf())
         val bounds = regions.map(NormalizedRect::constrained)
@@ -74,7 +74,7 @@ object ImageProcessingEngine {
                 val localY = (cropV - .5f) * image.heightMm
                 val pageX = centerX + localX * cosAngle - localY * sinAngle
                 val pageY = centerY + localX * sinAngle + localY * cosAngle
-                if (bounds.any { pageX >= it.left * A4_WIDTH_MM && pageX < it.right * A4_WIDTH_MM && pageY >= it.top * A4_HEIGHT_MM && pageY < it.bottom * A4_HEIGHT_MM }) {
+                if (bounds.any { pageX >= it.left * pageWidthMm && pageX < it.right * pageWidthMm && pageY >= it.top * pageHeightMm && pageY < it.bottom * pageHeightMm }) {
                     val index = y * source.width + x
                     output[index] = transformPixel(source.pixels[index], parameters)
                 }

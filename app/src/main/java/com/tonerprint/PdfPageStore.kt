@@ -52,6 +52,15 @@ internal object PdfPageStore {
         }
     }
 
+    /** PdfRenderer exposes page extents in points; convert the physical size to millimetres. */
+    fun allPageGeometryMm(file: File): List<Pair<Float, Float>> = openRenderer(file).use { renderer ->
+        (0 until renderer.pageCount).map { index ->
+            renderer.openPage(index).use { page ->
+                (page.width * (25.4 / 72.0)).toFloat() to (page.height * (25.4 / 72.0)).toFloat()
+            }
+        }
+    }
+
     fun render(file: File, pageIndex: Int, targetWidth: Int = 1200): Bitmap {
         val cacheKey = PdfPageRenderKey(file.absolutePath, pageIndex, targetWidth)
         renderedPages.get(cacheKey)?.let { return it }
@@ -67,6 +76,18 @@ internal object PdfPageStore {
         }
         renderedPages.put(cacheKey, rendered)
         return rendered
+    }
+
+    /** Uncached print render; PDF backgrounds that need pixel effects use Android's print mode. */
+    fun renderForPrint(file: File, pageIndex: Int, targetWidth: Int): Bitmap = openRenderer(file).use { renderer ->
+        renderer.openPage(pageIndex).use { page ->
+            val width = targetWidth.coerceAtLeast(1)
+            val height = (width * page.height.toFloat() / page.width).toInt().coerceAtLeast(1)
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                bitmap.eraseColor(Color.WHITE)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+            }
+        }
     }
 
     private fun openRenderer(file: File): PdfRenderer =

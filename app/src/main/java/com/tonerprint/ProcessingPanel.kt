@@ -30,7 +30,7 @@ internal fun ProcessingPanelDialog(
 ) {
     var parameters by remember(targetLabel) { mutableStateOf(initial) }
     var opacity by remember(targetLabel) { mutableIntStateOf(initialOpacity.coerceIn(0, 100)) }
-    var applyAll by remember(targetLabel) { mutableStateOf(false) }
+    var applyAll by remember(targetLabel, allowApplyAllPages) { mutableStateOf(allowApplyAllPages) }
     var reset by remember(targetLabel) { mutableStateOf(false) }
     val source by produceState<Bitmap?>(preview, imageAssetPath, imagePdfPageIndex, preview) {
         value = if (imageAssetPath == null) preview else withContext(Dispatchers.IO) {

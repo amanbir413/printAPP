@@ -1,0 +1,18 @@
+<resources>
+    <style name="TonerPrintTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#B7C8F4</item>
+        <item name="android:statusBarColor">@color/tonerprint_background</item>
+        <item name="android:navigationBarColor">@color/tonerprint_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/tonerprint_background</item>
+    </style>
+    <style name="TonerPrintSplashTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#B7C8F4</item>
+        <item name="android:statusBarColor">@color/tonerprint_background</item>
+        <item name="android:navigationBarColor">@color/tonerprint_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@drawable/tonerprint_splash_window</item>
+    </style>
+</resources>

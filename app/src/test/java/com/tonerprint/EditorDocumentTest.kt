@@ -183,10 +183,46 @@ class EditorDocumentTest {
         assertEquals(0f, portrait.xMm); assertEquals(0f, portrait.yMm)
         assertEquals(210f, portrait.widthMm); assertEquals(297f, portrait.heightMm)
         val landscape = createPdfObjectPages("l.pdf", listOf(297 to 210)).single().objects.single()
-        assertEquals(297f, landscape.widthMm); assertEquals(210f, landscape.heightMm)
+        assertEquals(297f / 210f, landscape.widthMm / landscape.heightMm, .0001f)
+        assertTrue(landscape.widthMm <= A4_WIDTH_MM && landscape.heightMm <= A4_HEIGHT_MM)
         assertEquals(0f, clampObjectOrigin(0f, 210f, 210.000015258789f))
         assertEquals(0f, clampObjectOrigin(5f, 210f, 211f))
         assertEquals(0f, clampObjectOrigin(Float.NaN, 210f, 210f))
+    }
+
+    @Test fun pageGeometryDefaultsValidatesAndSupportsMixedPdfPages() {
+        assertEquals(210f, PageModel().widthMm)
+        assertEquals(297f, PageModel().heightMm)
+        assertTrue(runCatching { PageModel(widthMm = Float.NaN) }.isFailure)
+        assertTrue(runCatching { PageModel(widthMm = 0f) }.isFailure)
+        val document = EditorDocument()
+        document.replaceWithPdf("mixed", listOf(210f to 297f, 297f to 210f, 200f to 250f))
+        assertEquals(listOf(210f to 297f, 297f to 210f, 200f to 250f), document.pages.map { it.widthMm to it.heightMm })
+        val objects = createPdfObjectPages("objects.pdf", listOf(595 to 842, 842 to 595))
+        assertTrue(objects.all { it.widthMm == 210f && it.heightMm == 297f })
+    }
+
+    @Test fun workspaceAndPointerCoordinatesUseEachPageGeometry() {
+        val portrait = PageModel(widthMm = 210f, heightMm = 297f)
+        val landscape = PageModel(widthMm = 297f, heightMm = 210f)
+        val p = fitA4PageToWorkspace(360f, 700f, portrait.widthMm, portrait.heightMm)
+        val l = fitA4PageToWorkspace(700f, 360f, landscape.widthMm, landscape.heightMm)
+        assertEquals(210f / 297f, p.widthDp / p.heightDp, .0001f)
+        assertEquals(297f / 210f, l.widthDp / l.heightDp, .0001f)
+        fun transform(page: PageModel, fit: FittedPageSize) = PageViewportTransform(
+            900f, 900f, fit.widthDp, fit.heightDp, 2f, 1f, Offset.Zero, page.widthMm, page.heightMm,
+        )
+        val landscapeViewport = transform(landscape, l)
+        val rightBottom = Offset(297f, 210f)
+        val mapped = landscapeViewport.screenToDocument(landscapeViewport.documentToScreen(rightBottom))
+        assertEquals(297f, mapped.x, .001f)
+        assertEquals(210f, mapped.y, .001f)
+        val region = regionFromPoints(Offset(280f, 190f), Offset(297f, 210f), 297f, 210f)
+        assertEquals(297f, region.rightMm)
+        assertEquals(210f, region.bottomMm)
+        val moved = moveRegion(region, Offset(30f, 30f), 297f, 210f)
+        assertEquals(297f, moved.rightMm)
+        assertEquals(210f, moved.bottomMm)
     }
 
     @Test fun replacingWithPdfBackgroundDocumentKeepsAllPagesAsFixedBackgroundsInOrder() {
@@ -299,6 +335,23 @@ class EditorDocumentTest {
         val selected = image("selected", 60f).copy(xMm = 20f, yMm = 30f, widthMm = 40f, heightMm = 30f)
         assertEquals(selected.id, hitTestResizeHandle(listOf(selected), setOf(selected.id), Offset(61f, 61f), 3f)?.id)
         assertEquals(null, hitTestResizeHandle(listOf(selected), emptySet(), Offset(61f, 61f), 3f))
+    }
+
+    @Test fun quarterTurnedObjectCanReachTopAndBottomPageEdges() {
+        val top = clampRotatedObjectOrigin(
+            positionMm = -100f, pageExtentMm = 297f, objectWidthMm = 180f,
+            objectHeightMm = 100f, rotationDegrees = 270f, horizontal = false,
+        )
+        val bottom = clampRotatedObjectOrigin(
+            positionMm = 500f, pageExtentMm = 297f, objectWidthMm = 180f,
+            objectHeightMm = 100f, rotationDegrees = 270f, horizontal = false,
+        )
+
+        // The stored box origin is offset by 40 mm, while its rotated visual bounds touch 0/297.
+        assertEquals(40f, top, .001f)
+        assertEquals(157f, bottom, .001f)
+        assertEquals(0f, top - (180f - 100f) / 2f, .001f)
+        assertEquals(297f, bottom + (180f + 100f) / 2f, .001f)
     }
 
     @Test fun fullPageProcessingAppliesIndependentlyToEachPageAndUndoRestoresParameters() {

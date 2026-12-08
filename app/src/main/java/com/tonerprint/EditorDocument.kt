@@ -58,6 +58,16 @@ class EditorDocument(initialTitle: String = "Untitled document") {
         redoStack.clear()
     }
 
+    fun replaceWithPdf(newTitle: String, pageGeometryMm: List<Pair<Float, Float>>) {
+        require(pageGeometryMm.isNotEmpty()) { "This PDF has no pages." }
+        val importedPages = pageGeometryMm.mapIndexed { index, (width, height) ->
+            PageModel(sourcePage = index, widthMm = width, heightMm = height)
+        }
+        pages.clear(); pages.addAll(importedPages)
+        title = newTitle
+        undoStack.clear(); redoStack.clear()
+    }
+
     fun replaceWithPdfObjects(sourcePath: String, pageDimensions: List<Pair<Int, Int>>, newTitle: String) {
         val importedPages = createPdfObjectPages(sourcePath, pageDimensions)
         pages.clear()
@@ -82,13 +92,11 @@ fun createPdfObjectPages(sourcePath: String, pageDimensions: List<Pair<Int, Int>
         require(sourceWidth > 0 && sourceHeight > 0) { "PDF page ${pageIndex + 1} has invalid dimensions." }
         val sourceAspect = sourceWidth.toDouble() / sourceHeight
         val portraitA4Aspect = A4_WIDTH_MM.toDouble() / A4_HEIGHT_MM
-        val landscapeA4Aspect = A4_HEIGHT_MM.toDouble() / A4_WIDTH_MM
         val (width, height) = when {
             kotlin.math.abs(sourceAspect - portraitA4Aspect) < 0.002 -> A4_WIDTH_MM to A4_HEIGHT_MM
-            kotlin.math.abs(sourceAspect - landscapeA4Aspect) < 0.002 -> A4_HEIGHT_MM to A4_WIDTH_MM
             else -> {
                 val scale = minOf(A4_WIDTH_MM / sourceWidth, A4_HEIGHT_MM / sourceHeight)
-                sourceWidth * scale to sourceHeight * scale
+                minOf(sourceWidth * scale, A4_WIDTH_MM) to minOf(sourceHeight * scale, A4_HEIGHT_MM)
             }
         }
         PageModel(objects = listOf(ImageObject(

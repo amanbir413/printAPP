@@ -30,7 +30,7 @@ internal object ProcessingPreviewRenderer {
         backgroundCache.get(key)?.let { return it }
         return withContext(Dispatchers.Default) {
             val width = maxWidth.coerceAtLeast(210)
-            val height = (width * A4_HEIGHT_MM / A4_WIDTH_MM).toInt().coerceAtLeast(1)
+            val height = (width * page.heightMm / page.widthMm).toInt().coerceAtLeast(1)
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             canvas.drawColor(android.graphics.Color.WHITE)
@@ -45,7 +45,7 @@ internal object ProcessingPreviewRenderer {
             var result = bitmap
             page.pageProcessing?.let { result = ImageProcessingEngine.processBitmap(result, it, maxDimension = width) }
             page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (parameters, ids) ->
-                val regions = page.regions.filter { it.id in ids }.map { it.normalized() }
+                val regions = page.regions.filter { it.id in ids }.map { it.normalized(page.widthMm, page.heightMm) }
                 if (regions.isNotEmpty()) result = ImageProcessingEngine.processBitmap(result, parameters, regions, maxDimension = width)
             }
             backgroundCache.put(key, result)
@@ -55,7 +55,7 @@ internal object ProcessingPreviewRenderer {
 
     suspend fun render(base: Bitmap?, page: PageModel, maxWidth: Int = 840, includeObjectProcessing: Boolean = true): Bitmap = withContext(Dispatchers.Default) {
         val width = maxWidth.coerceAtLeast(210)
-        val height = (width * A4_HEIGHT_MM / A4_WIDTH_MM).toInt().coerceAtLeast(1)
+        val height = (width * page.heightMm / page.widthMm).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.WHITE)
@@ -66,8 +66,8 @@ internal object ProcessingPreviewRenderer {
             val destination = RectF((width - fittedWidth) / 2f, (height - fittedHeight) / 2f, (width + fittedWidth) / 2f, (height + fittedHeight) / 2f)
             canvas.drawBitmap(gray, null, destination, Paint(Paint.FILTER_BITMAP_FLAG))
         }
-        val sx = width / A4_WIDTH_MM
-        val sy = height / A4_HEIGHT_MM
+        val sx = width / page.widthMm
+        val sy = height / page.heightMm
         page.objects.forEach { obj ->
             when (obj) {
                 is ImageObject -> drawImage(canvas, obj, sx, sy, includeObjectProcessing)
@@ -82,7 +82,7 @@ internal object ProcessingPreviewRenderer {
         var result = composition
         page.pageProcessing?.let { params -> result = ImageProcessingEngine.processBitmap(result, params, maxDimension = 840) }
         page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (params, ids) ->
-            val regions = page.regions.filter { it.id in ids }.map { it.normalized() }
+            val regions = page.regions.filter { it.id in ids }.map { it.normalized(page.widthMm, page.heightMm) }
             if (regions.isNotEmpty()) result = ImageProcessingEngine.processBitmap(result, params, regions, maxDimension = 840)
         }
         return result
@@ -127,3 +127,4 @@ internal object ProcessingPreviewRenderer {
         canvas.restoreToCount(save)
     }
 }
+

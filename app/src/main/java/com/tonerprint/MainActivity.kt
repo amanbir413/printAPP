@@ -3,6 +3,8 @@ package com.tonerprint
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.print.PrintJob
+import android.print.PrintManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -51,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -68,7 +72,12 @@ class MainActivity : ComponentActivity() {
     private var selectedPage by mutableIntStateOf(0)
     private var rendered by mutableStateOf<Bitmap?>(null)
     private var message by mutableStateOf<String?>(null)
-    private var showMargins by mutableStateOf(true)
+    private var printJobActive = false
+    private var duplexWorkflow by mutableStateOf<DuplexWorkflowUi?>(null)
+    private var activeDuplexPlan: ManualDuplexPlan? = null
+    private var activeDuplexSourcePdf: File? = null
+    private var activeDuplexJob: PrintJob? = null
+    private var duplexMonitor: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,7 +97,7 @@ class MainActivity : ComponentActivity() {
                 }
                 EditorScreen(
                     document = document, selectedPage = selectedPage, preview = rendered,
-                    showMargins = showMargins, message = message,
+                    message = message,
                     onOpenPdfDocument = { importPdf.launch(arrayOf("application/pdf")) },
                     onImportPdfObjects = { importPdfObjects.launch(arrayOf("application/pdf")) },
                     onPickGallery = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -103,8 +112,12 @@ class MainActivity : ComponentActivity() {
                         selectPage(selectedPage + 1)
                     },
                     onDeletePage = { deletePage() },
-                    onMargins = { showMargins = !showMargins },
-                    onClearMessage = { message = null }
+                    onClearMessage = { message = null },
+                    onPrintSingle = { startPrint() },
+                    onStartManualDuplex = { startManualDuplex(it) },
+                    onContinueManualDuplex = { continueManualDuplex() },
+                    onCancelManualDuplex = { cancelManualDuplex() },
+                    duplexWorkflow = duplexWorkflow,
                 )
             }
         }
@@ -113,6 +126,132 @@ class MainActivity : ComponentActivity() {
     private fun selectPage(index: Int) {
         selectedPage = index.coerceIn(0, document.pages.lastIndex)
         renderPage()
+    }
+
+    private fun startPrint() {
+        if (printJobActive) return
+        if (document.pages.isEmpty()) { message = "There are no pages to print."; return }
+        try {
+            val manager = getSystemService(PRINT_SERVICE) as PrintManager
+            val snapshot = document.pages.toList()
+            manager.print(
+                "TonerPrint document",
+                TonerPrintDocumentAdapter(this, snapshot, sourcePdf, onFinished = { printJobActive = false }),
+                null,
+            )
+            printJobActive = true
+        } catch (error: Exception) {
+            message = "Could not open Android printing: ${error.message ?: "print service unavailable"}"
+        }
+    }
+
+    private fun startManualDuplex(config: ManualDuplexConfig) {
+        if (printJobActive || duplexWorkflow != null) return
+        val snapshot = document.pages.toList()
+        if (snapshot.isEmpty()) { message = "There are no pages to print."; return }
+        activeDuplexPlan = try { planManualDuplex(snapshot, config) }
+        catch (error: Exception) { message = "Could not prepare manual double-sided printing: ${error.message}"; return }
+        activeDuplexSourcePdf = sourcePdf
+        duplexWorkflow = DuplexWorkflowUi(DuplexUiStage.FrontPrinting, config, snapshot.size, activeDuplexPlan!!.physicalSheetCount)
+        submitDuplexPass(DuplexPass.Front)
+    }
+
+    private fun continueManualDuplex() {
+        val workflow = duplexWorkflow ?: return
+        if (workflow.stage != DuplexUiStage.Reinsertion || printJobActive) return
+        // Move the state before submitting so repeated taps cannot enqueue a duplicate pass.
+        duplexWorkflow = workflow.copy(stage = DuplexUiStage.ReversePrinting)
+        submitDuplexPass(DuplexPass.Reverse)
+    }
+
+    private fun submitDuplexPass(pass: DuplexPass) {
+        if (printJobActive) return
+        val plan = activeDuplexPlan ?: return
+        val items = if (pass == DuplexPass.Front) plan.frontPass else plan.reversePass
+        val pages = items.map { it.page }
+        val rotations = items.map { it.rotationDegrees }
+        val label = if (pass == DuplexPass.Front) "TonerPrint · Front sides" else "TonerPrint · Reverse sides"
+        try {
+            printJobActive = true
+            val manager = getSystemService(PRINT_SERVICE) as PrintManager
+            val job = manager.print(
+                label,
+                TonerPrintDocumentAdapter(
+                    context = this,
+                    pages = pages,
+                    sourcePdf = activeDuplexSourcePdf,
+                    onFinished = { printJobActive = false },
+                    pageRotationsDegrees = rotations,
+                    requireAllPages = true,
+                    printLabel = label,
+                ),
+                null,
+            )
+            activeDuplexJob = job
+            duplexMonitor?.cancel()
+            duplexMonitor = lifecycleScope.launch {
+                while (activeDuplexJob === job) {
+                    val copies = runCatching { job.info.copies }.getOrDefault(1)
+                    if (copies != 1) {
+                        job.cancel()
+                        finishDuplexPass(pass, DuplexJobOutcome.Failed, "Manual double-sided printing supports one copy. The print job was cancelled.")
+                        return@launch
+                    }
+                    val outcome = when {
+                        job.isCompleted -> DuplexJobOutcome.Completed
+                        job.isFailed -> DuplexJobOutcome.Failed
+                        job.isCancelled -> DuplexJobOutcome.Cancelled
+                        else -> DuplexJobOutcome.Running
+                    }
+                    if (outcome != DuplexJobOutcome.Running) {
+                        finishDuplexPass(pass, outcome)
+                        return@launch
+                    }
+                    delay(350)
+                }
+            }
+        } catch (error: Exception) {
+            printJobActive = false
+            activeDuplexJob = null
+            finishDuplexPass(pass, DuplexJobOutcome.Failed, " ${error.message ?: "Android could not create the print job."}")
+        }
+    }
+
+    private fun finishDuplexPass(pass: DuplexPass, outcome: DuplexJobOutcome, detail: String = "") {
+        if (outcome == DuplexJobOutcome.Completed && pass == DuplexPass.Front) {
+            printJobActive = false
+            activeDuplexJob = null
+            duplexWorkflow = duplexWorkflow?.copy(stage = DuplexUiStage.Reinsertion)
+            return
+        }
+        printJobActive = false
+        activeDuplexJob = null
+        duplexMonitor?.cancel()
+        duplexMonitor = null
+        if (outcome == DuplexJobOutcome.Completed) {
+            message = "Manual double-sided printing completed."
+        } else {
+            message = duplexPassFailureMessage(pass, outcome) + detail
+        }
+        duplexWorkflow = null
+        activeDuplexPlan = null
+        activeDuplexSourcePdf = null
+    }
+
+    private fun cancelManualDuplex() {
+        if (duplexWorkflow == null) return
+        val job = activeDuplexJob
+        if (job != null && printJobActive) {
+            job.cancel()
+            return
+        }
+        duplexMonitor?.cancel()
+        duplexMonitor = null
+        activeDuplexPlan = null
+        activeDuplexSourcePdf = null
+        activeDuplexJob = null
+        duplexWorkflow = null
+        message = "Manual double-sided printing was cancelled."
     }
 
     private fun deletePage() {
@@ -128,12 +267,12 @@ class MainActivity : ComponentActivity() {
             var imported: File? = null
             try {
                 imported = withContext(Dispatchers.IO) { PdfPageStore.importPdf(uri, contentResolver, cacheDir) }
-                val count = withContext(Dispatchers.IO) { PdfPageStore.pageCount(imported!!) }
-                require(count > 0) { "This PDF has no pages." }
+                val pageGeometry = withContext(Dispatchers.IO) { PdfPageStore.allPageGeometryMm(imported!!) }
+                require(pageGeometry.isNotEmpty()) { "This PDF has no pages." }
                 sourcePdf?.takeIf { it != imported }?.delete()
                 sourcePdf = imported
                 val displayName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported PDF"
-                document.replaceWithPdf(count, displayName)
+                document.replaceWithPdf(displayName, pageGeometry)
                 selectedPage = 0
                 renderPage()
                 message = null
@@ -234,14 +373,22 @@ private fun TonerPrintTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun EditorScreen(
-    document: EditorDocument, selectedPage: Int, preview: Bitmap?, showMargins: Boolean, message: String?,
+    document: EditorDocument, selectedPage: Int, preview: Bitmap?, message: String?,
     onOpenPdfDocument: () -> Unit, onImportPdfObjects: () -> Unit,
     onPickGallery: () -> Unit, onPickFiles: () -> Unit,
     onSelectPage: (Int) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
-    onAddPage: () -> Unit, onDeletePage: () -> Unit, onMargins: () -> Unit, onClearMessage: () -> Unit
+    onAddPage: () -> Unit, onDeletePage: () -> Unit, onClearMessage: () -> Unit,
+    onPrintSingle: () -> Unit,
+    onStartManualDuplex: (ManualDuplexConfig) -> Unit,
+    onContinueManualDuplex: () -> Unit,
+    onCancelManualDuplex: () -> Unit,
+    duplexWorkflow: DuplexWorkflowUi?,
 ) {
     var showImageSource by remember { mutableStateOf(false) }
     var showPdfImportOptions by remember { mutableStateOf(false) }
+    var showPrintChoices by remember { mutableStateOf(false) }
+    var showDuplexSetup by remember { mutableStateOf(false) }
+    var duplexBinding by remember { mutableStateOf(DuplexBinding.LongEdge) }
     var selectMode by remember { mutableStateOf(false) }
     var regionMode by remember { mutableStateOf(false) }
     var adjustmentTarget by remember { mutableStateOf<ProcessingTarget?>(null) }
@@ -279,16 +426,15 @@ private fun EditorScreen(
                 }
                 IconButton(onClick = { if (document.canUndo) { document.undo(); selectedIds.clear() } }, enabled = document.canUndo) { Icon(Icons.Default.Undo, "Undo") }
                 IconButton(onClick = { if (document.canRedo) { document.redo(); selectedIds.clear() } }, enabled = document.canRedo) { Icon(Icons.Default.Redo, "Redo") }
-                IconButton(onClick = onMargins) { Icon(Icons.Default.Fullscreen, "Fullscreen and printable margins") }
                 IconButton(onClick = { showPdfImportOptions = true }) { Icon(Icons.Default.FolderOpen, "PDF options") }
-                IconButton(onClick = {}) { Icon(Icons.Default.Print, "Print · soon") }
+                IconButton(onClick = { showPrintChoices = true }, enabled = duplexWorkflow == null) { Icon(Icons.Default.Print, "Print") }
             }
 
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().aspectRatio(A4_WIDTH_MM / A4_HEIGHT_MM).clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
+                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
                 contentAlignment = Alignment.Center
             ) {
-                val fittedPage = fitA4PageToWorkspace(maxWidth.value, maxHeight.value)
+                val fittedPage = fitA4PageToWorkspace(maxWidth.value, maxHeight.value, page.widthMm, page.heightMm)
                 val pageWidth = fittedPage.widthDp
                 val pageHeight = fittedPage.heightDp
                 val scaleDpPerMm = fittedPage.dpPerMm
@@ -296,16 +442,10 @@ private fun EditorScreen(
                     Modifier.width(pageWidth.dp).height(pageHeight.dp).background(Color.White),
                     contentAlignment = Alignment.TopStart
                 ) {
-                    PageBackground(processedBackground, showMargins, Modifier.fillMaxSize())
+                    PageBackground(processedBackground, Modifier.fillMaxSize())
                     page.objects.forEach { obj -> key(obj.id) {
                         EditableObjectItem(obj = obj, page = page, selected = obj.id in selectedIds, scaleDpPerMm = scaleDpPerMm)
                     } }
-                    if (showMargins) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val x = size.width * .095f; val y = size.height * .075f
-                            drawRect(Color(0x55808A9C), Offset(x, y), androidx.compose.ui.geometry.Size(size.width - x * 2, size.height - y * 2), style = Stroke(1.dp.toPx()))
-                        }
-                    }
                     Canvas(Modifier.fillMaxSize()) {
                         if (adjustmentTarget == ProcessingTarget.FullPage) {
                             drawRect(Color(0x105A90FF), Offset.Zero, size)
@@ -331,7 +471,8 @@ private fun EditorScreen(
                         regionMode = regionMode,
                         selectedRegionIds = selectedRegionIds, draftRegion = draftRegion,
                         selectedIds = selectedIds,
-                        snapGuideState = snapGuideState, pageWidthDp = pageWidth, pageHeightDp = pageHeight
+                        snapGuideState = snapGuideState, pageWidthDp = pageWidth, pageHeightDp = pageHeight,
+                        pageWidthMm = page.widthMm, pageHeightMm = page.heightMm
                     )
                 )
                 if (snapGuideAngle != null) {
@@ -362,17 +503,18 @@ private fun EditorScreen(
             Box(Modifier.fillMaxWidth().height(54.dp), contentAlignment = Alignment.CenterStart) {
             if (selectedIds.isNotEmpty()) ObjectToolbar(
                 image = oneImage, selectedCount = selectedIds.size,
+                canEditText = chosen.singleOrNull() is TextObject,
                 onAdjust = { oneImage?.let { adjustmentImageId = it.id; adjustmentTarget = ProcessingTarget.Image } },
                 onCrop = { oneImage?.let { showCropDialog = it } },
                 onRotate = { EditorCommands.rotate(document, selectedPage, selectedIds) },
-                onDuplicate = { val copies = EditorCommands.duplicate(document, selectedPage, selectedIds); if (copies.isNotEmpty()) { selectedIds.clear(); selectedIds.addAll(copies) } },
+                onDuplicate = { val copies = EditorCommands.duplicate(document, selectedPage, selectedIds, page.widthMm, page.heightMm); if (copies.isNotEmpty()) { selectedIds.clear(); selectedIds.addAll(copies) } },
                 onDelete = { EditorCommands.delete(document, selectedPage, selectedIds); selectedIds.clear() },
                 onFront = { EditorCommands.reorder(document, selectedPage, selectedIds, front = true) },
                 onBack = { EditorCommands.reorder(document, selectedPage, selectedIds, front = false) },
                 onAlign = { EditorCommands.alignLeft(document, selectedPage, selectedIds) },
-                onEditText = { chosen.filterIsInstance<TextObject>().singleOrNull()?.let { showTextDialog = it } },
-                onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f) },
-                onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f) }
+                onEditText = { (chosen.singleOrNull() as? TextObject)?.let { showTextDialog = it } },
+                onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f, page.widthMm, page.heightMm) },
+                onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f, page.widthMm, page.heightMm) }
             )
             else if (selectedRegions.isNotEmpty()) LazyRow(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 item { SmallTool("Adjust ${selectedRegions.size} regions", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.Regions; adjustmentImageId = null }) }
@@ -391,8 +533,7 @@ private fun EditorScreen(
                 }) }
                 item { ActionButton("Crop", Icons.Default.Crop, { oneImage?.let { showCropDialog = it } }, enabled = oneImage != null) }
                 item { ActionButton(if (regionMode) "Region on" else "Regions", Icons.Default.CropFree, { regionMode = !regionMode; selectMode = false; if (!regionMode) selectedRegionIds.clear() }) }
-                item { ActionButton("Full page", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null; regionMode = false }) }
-                item { ActionButton("Select", Icons.Default.SelectAll, { selectMode = !selectMode; if (!selectMode) selectedIds.clear() }) }
+                item { ActionButton("Toner", Icons.Default.InvertColors, { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null; regionMode = false }) }
                 item { ActionButton("Add page", Icons.Default.NoteAdd, onAddPage) }
                 item { ActionButton("Delete page", Icons.Default.DeleteOutline, onDeletePage, enabled = document.pages.size > 1) }
             }
@@ -424,7 +565,7 @@ private fun EditorScreen(
     showCropDialog?.let { image ->
         CropEditorDialog(image, onCancel = { showCropDialog = null }, onApply = { crop ->
             val before = document.snapshot()
-            document.updateObject(selectedPage, image.id) { EditorCommands.cropImage(it as ImageObject, crop) }
+            document.updateObject(selectedPage, image.id) { EditorCommands.cropImage(it as ImageObject, crop, page.widthMm, page.heightMm) }
             document.record(before)
             showCropDialog = null
         })
@@ -445,7 +586,7 @@ private fun EditorScreen(
             targetLabel = targetLabel, preview = if (target == ProcessingTarget.Image) null else adjustmentPreview,
             imageAssetPath = image?.assetPath, imagePdfPageIndex = image?.sourcePdfPageIndex,
             initial = initialParameters, initialOpacity = image?.opacityPercent ?: 100,
-            regions = if (target == ProcessingTarget.Regions) selectedRegions.map { it.normalized() } else emptyList(),
+            regions = if (target == ProcessingTarget.Regions) selectedRegions.map { it.normalized(page.widthMm, page.heightMm) } else emptyList(),
             allowApplyAllPages = applyToAllPagesAllowed(target),
             onDismiss = { adjustmentTarget = null },
             onApply = { params, opacity, applyAll, reset ->
@@ -483,16 +624,85 @@ private fun EditorScreen(
             showTextDialog = null
         })
     }
+
+    if (showPrintChoices) AlertDialog(
+        onDismissRequest = { showPrintChoices = false },
+        title = { Text("Print") },
+        text = { Text("Choose how TonerPrint should send this document to Android's print service.") },
+        confirmButton = { TextButton(onClick = { showPrintChoices = false; onPrintSingle() }) { Text("Single-sided") } },
+        dismissButton = { TextButton(onClick = { showPrintChoices = false; showDuplexSetup = true }) { Text("Double-sided (manual)") } },
+    )
+
+    if (showDuplexSetup) AlertDialog(
+        onDismissRequest = { showDuplexSetup = false },
+        title = { Text("Manual double-sided setup") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Choose the page binding style.", style = MaterialTheme.typography.bodySmall)
+                DuplexSettingChoice("Long-edge flip · book style", duplexBinding == DuplexBinding.LongEdge) { duplexBinding = DuplexBinding.LongEdge }
+                DuplexSettingChoice("Short-edge flip · calendar style", duplexBinding == DuplexBinding.ShortEdge) { duplexBinding = DuplexBinding.ShortEdge }
+                Text("Manual duplex is limited to one copy and the complete document. Set Copies to 1 in Android's print screen. TonerPrint will stop if Android reports multiple copies or a partial page range.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                showDuplexSetup = false
+                onStartManualDuplex(ManualDuplexConfig(binding = duplexBinding))
+            }) { Text("Print front sides") }
+        },
+        dismissButton = { TextButton(onClick = { showDuplexSetup = false }) { Text("Cancel") } },
+    )
+
+    duplexWorkflow?.let { workflow ->
+        val isReinsert = workflow.stage == DuplexUiStage.Reinsertion
+        AlertDialog(
+            onDismissRequest = {},
+            title = {
+                Text(when (workflow.stage) {
+                    DuplexUiStage.FrontPrinting -> "Printing front sides"
+                    DuplexUiStage.Reinsertion -> "Reinsert the printed paper"
+                    DuplexUiStage.ReversePrinting -> "Printing reverse sides"
+                })
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (isReinsert) {
+                        Text("The first print job is complete.", style = MaterialTheme.typography.titleSmall)
+                        Text("Collect the printed paper from the printer and put it back into the printer in the EXACT same way. Do not flip, rotate, or change the orientation of the paper. Tap Continue when it is back in the tray.", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text("Wait for the Android print job to finish. TonerPrint will enable the paper reinsertion step only after this pass completes.")
+                        Text("Use one copy and print the complete page range in Android's print screen.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                if (isReinsert) TextButton(onClick = onContinueManualDuplex) { Text("Continue to reverse sides") }
+            },
+            dismissButton = { TextButton(onClick = onCancelManualDuplex) { Text("Cancel duplex") } },
+        )
+    }
 }
 
 @Composable
-private fun PageBackground(bitmap: Bitmap?, margins: Boolean, modifier: Modifier = Modifier) {
+private fun PageBackground(bitmap: Bitmap?, modifier: Modifier = Modifier) {
     Canvas(modifier.background(Color.White)) {
         bitmap?.let {
             val ratio = min(size.width / it.width, size.height / it.height)
             val w = it.width * ratio; val h = it.height * ratio
             drawImage(it.asImageBitmap(), dstOffset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), dstSize = IntSize(w.toInt(), h.toInt()))
         }
+    }
+
+}
+
+@Composable
+private fun DuplexSettingChoice(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -516,8 +726,8 @@ private fun EditableObjectItem(obj: EditableObject, page: PageModel, selected: B
                     if (output != null) {
                         page.pageProcessing?.let { output = ImageProcessingEngine.processBitmap(output!!, it, maxDimension = 1800) }
                         page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (parameters, ids) ->
-                            val targets = page.regions.filter { it.id in ids }.map { it.normalized() }
-                            if (targets.isNotEmpty()) output = ImageProcessingEngine.processObjectRegions(output!!, obj, parameters, targets)
+                            val targets = page.regions.filter { it.id in ids }.map { it.normalized(page.widthMm, page.heightMm) }
+                            if (targets.isNotEmpty()) output = ImageProcessingEngine.processObjectRegions(output!!, obj, parameters, targets, page.widthMm, page.heightMm)
                         }
                     }
                     value = output
@@ -549,9 +759,9 @@ private fun processTextColor(text: TextObject, page: PageModel): Int {
     val centerY = text.yMm + text.heightMm / 2f
     page.regionProcessing.entries.groupBy({ it.value }, { it.key }).forEach { (parameters, ids) ->
         if (page.regions.filter { it.id in ids }.any { region ->
-                val bounds = region.normalized()
-                centerX >= bounds.left * A4_WIDTH_MM && centerX < bounds.right * A4_WIDTH_MM &&
-                    centerY >= bounds.top * A4_HEIGHT_MM && centerY < bounds.bottom * A4_HEIGHT_MM
+                val bounds = region.normalized(page.widthMm, page.heightMm)
+                centerX >= bounds.left * page.widthMm && centerX < bounds.right * page.widthMm &&
+                    centerY >= bounds.top * page.heightMm && centerY < bounds.bottom * page.heightMm
             }) color = ImageProcessingEngine.transformPixel(color, parameters)
     }
     return color
@@ -568,17 +778,19 @@ private fun Modifier.editorPointerInput(
     snapGuideState: MutableState<Float?>,
     pageWidthDp: Float,
     pageHeightDp: Float,
-): Modifier = pointerInput(document, pageIndex, selectMode, regionMode, pageWidthDp, pageHeightDp) {
+    pageWidthMm: Float,
+    pageHeightMm: Float,
+): Modifier = pointerInput(document, pageIndex, selectMode, regionMode, pageWidthDp, pageHeightDp, pageWidthMm, pageHeightMm) {
     val densityScale = density
-    val pageScale = pageWidthDp / A4_WIDTH_MM
+    val pageScale = pageWidthDp / pageWidthMm
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (down.isConsumed) return@awaitEachGesture
 
         val gestureZoom = 1f
-        val viewport = PageViewportTransform(size.width.toFloat(), size.height.toFloat(), pageWidthDp, pageHeightDp, densityScale, zoom = 1f, panPx = Offset.Zero)
+        val viewport = PageViewportTransform(size.width.toFloat(), size.height.toFloat(), pageWidthDp, pageHeightDp, densityScale, zoom = 1f, panPx = Offset.Zero, pageWidthMm, pageHeightMm)
         val firstPagePoint = viewport.screenToDocument(down.position)
-        if (firstPagePoint.x !in 0f..A4_WIDTH_MM || firstPagePoint.y !in 0f..A4_HEIGHT_MM) return@awaitEachGesture
+        if (firstPagePoint.x !in 0f..pageWidthMm || firstPagePoint.y !in 0f..pageHeightMm) return@awaitEachGesture
 
         val startPage = document.pages.getOrNull(pageIndex) ?: return@awaitEachGesture
         if (regionMode) {
@@ -592,11 +804,11 @@ private fun Modifier.editorPointerInput(
                 val current = event.changes.firstOrNull { it.id == down.id }
                 if (current != null) lastPagePoint = viewport.screenToDocument(current.position)
                 if (hit != null && current != null && current.pressed) {
-                    val updated = resizeRegion(hit.region, hit.handle, lastPagePoint - firstPagePoint)
+                    val updated = resizeRegion(hit.region, hit.handle, lastPagePoint - firstPagePoint, pageWidthMm, pageHeightMm)
                     document.updatePage(pageIndex) { model -> model.copy(regions = model.regions.map { if (it.id == hit.region.id) updated else it }) }
                     changed = changed || (lastPagePoint - firstPagePoint).getDistance() > .02f
                 } else if (hit == null && current != null && current.pressed) {
-                    draftRegion.value = regionFromPoints(firstPagePoint, lastPagePoint)
+                    draftRegion.value = regionFromPoints(firstPagePoint, lastPagePoint, pageWidthMm, pageHeightMm)
                     changed = changed || (lastPagePoint - firstPagePoint).getDistance() > .5f
                 }
                 event.changes.forEach { it.consume() }
@@ -604,7 +816,7 @@ private fun Modifier.editorPointerInput(
             }
             draftRegion.value = null
             if (hit == null && changed) {
-                val region = regionFromPoints(firstPagePoint, lastPagePoint)
+                val region = regionFromPoints(firstPagePoint, lastPagePoint, pageWidthMm, pageHeightMm)
                 document.updatePage(pageIndex) { it.copy(regions = it.regions + region) }
                 document.record(before)
                 selectedRegionIds.clear(); selectedRegionIds.add(region.id)
@@ -668,13 +880,13 @@ private fun Modifier.editorPointerInput(
                     val radians = Math.toRadians(resizeStart.rotationDegrees.toDouble())
                     resizeDeltaMm += objectPanMm.x * cos(radians).toFloat() + objectPanMm.y * sin(radians).toFloat()
                     val aspect = (resizeStart.widthMm / resizeStart.heightMm).coerceAtLeast(.01f)
-                    var width = (resizeStart.widthMm + resizeDeltaMm).coerceIn(12f, A4_WIDTH_MM)
+                    var width = (resizeStart.widthMm + resizeDeltaMm).coerceIn(12f, pageWidthMm)
                     var height = width / aspect
-                    if (height > A4_HEIGHT_MM) { height = A4_HEIGHT_MM; width = height * aspect }
+                    if (height > pageHeightMm) { height = pageHeightMm; width = height * aspect }
                     document.updateObject(pageIndex, resizeStart.id) {
                         it.withBounds(
-                            x = resizeStart.xMm.coerceIn(0f, A4_WIDTH_MM - width),
-                            y = resizeStart.yMm.coerceIn(0f, A4_HEIGHT_MM - height),
+                            x = clampRotatedObjectOrigin(resizeStart.xMm, pageWidthMm, width, height, resizeStart.rotationDegrees, horizontal = true),
+                            y = clampRotatedObjectOrigin(resizeStart.yMm, pageHeightMm, width, height, resizeStart.rotationDegrees, horizontal = false),
                             width = width, height = height,
                         )
                     }
@@ -691,7 +903,7 @@ private fun Modifier.editorPointerInput(
                             val offsetY = (member.yMm + member.heightMm / 2f - centerY) * zoomFactor
                             val rotatedX = offsetX * cos(rotationRadians).toFloat() - offsetY * sin(rotationRadians).toFloat()
                             val rotatedY = offsetX * sin(rotationRadians).toFloat() + offsetY * cos(rotationRadians).toFloat()
-                            val widthScale = minOf(zoomFactor, A4_WIDTH_MM / member.widthMm, A4_HEIGHT_MM / member.heightMm)
+                            val widthScale = minOf(zoomFactor, pageWidthMm / member.widthMm, pageHeightMm / member.heightMm)
                             val width = (member.widthMm * widthScale).coerceAtLeast(8f)
                             val height = (member.heightMm * widthScale).coerceAtLeast(8f)
                             val raw = (rawRotations[member.id] ?: member.rotationDegrees) + rotationChange
@@ -701,8 +913,8 @@ private fun Modifier.editorPointerInput(
                             if (snapper.snappedAngle != null && snappedAngle == null) snappedAngle = snapper.snappedAngle
                             document.updateObject(pageIndex, member.id) {
                                 it.withBounds(
-                                     x = clampObjectOrigin(centerX + objectPanMm.x + rotatedX - width / 2f, A4_WIDTH_MM, width),
-                                     y = clampObjectOrigin(centerY + objectPanMm.y + rotatedY - height / 2f, A4_HEIGHT_MM, height),
+                                     x = clampRotatedObjectOrigin(centerX + objectPanMm.x + rotatedX - width / 2f, pageWidthMm, width, height, rotation, horizontal = true),
+                                     y = clampRotatedObjectOrigin(centerY + objectPanMm.y + rotatedY - height / 2f, pageHeightMm, width, height, rotation, horizontal = false),
                                     width = width, height = height, rotation = rotation,
                                 )
                             }
@@ -734,7 +946,7 @@ private fun Modifier.editorPointerInput(
 
 @Composable
 private fun ObjectToolbar(
-    image: ImageObject?, selectedCount: Int, onAdjust: () -> Unit, onCrop: () -> Unit, onRotate: () -> Unit,
+    image: ImageObject?, selectedCount: Int, canEditText: Boolean, onAdjust: () -> Unit, onCrop: () -> Unit, onRotate: () -> Unit,
     onDuplicate: () -> Unit, onDelete: () -> Unit, onFront: () -> Unit, onBack: () -> Unit,
     onAlign: () -> Unit, onEditText: () -> Unit, onGroupEnlarge: () -> Unit, onGroupShrink: () -> Unit
 ) {
@@ -745,7 +957,7 @@ private fun ObjectToolbar(
             item { SmallTool("Adjust", Icons.Default.Tune, onAdjust) }
             item { SmallTool("Crop", Icons.Default.Crop, onCrop) }
         }
-        if (selectedCount == 1) item { SmallTool("Edit text", Icons.Default.Edit, onEditText) }
+        if (selectedCount == 1 && canEditText) item { SmallTool("Edit text", Icons.Default.Edit, onEditText) }
         if (selectedCount > 1) {
             item { SmallTool("Align left", Icons.Default.AlignHorizontalLeft, onAlign) }
             item { SmallTool("Group −", Icons.Default.Remove, onGroupShrink) }
@@ -936,3 +1148,4 @@ private fun ActionButton(label: String, icon: androidx.compose.ui.graphics.vecto
         Text(label, style = MaterialTheme.typography.labelSmall, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .35f))
     }
 }
+

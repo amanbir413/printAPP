@@ -57,19 +57,19 @@ internal object EditorCommands {
         document.record(before)
     }
 
-    fun cropImage(image: ImageObject, crop: CropRect): ImageObject {
+    fun cropImage(image: ImageObject, crop: CropRect, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): ImageObject {
         val normalized = crop.constrained()
         val bounds = normalized.pixelBounds(image.sourceWidth, image.sourceHeight)
         val aspect = bounds.aspectRatio.coerceAtLeast(.001f)
         var width = image.widthMm
         var height = width / aspect
-        val fit = minOf(1f, A4_WIDTH_MM / width.coerceAtLeast(.001f), A4_HEIGHT_MM / height.coerceAtLeast(.001f))
+        val fit = minOf(1f, pageWidthMm / width.coerceAtLeast(.001f), pageHeightMm / height.coerceAtLeast(.001f))
         width *= fit
         height *= fit
         return image.copy(
             crop = normalized,
-            xMm = image.xMm.coerceIn(0f, (A4_WIDTH_MM - width).coerceAtLeast(0f)),
-            yMm = image.yMm.coerceIn(0f, (A4_HEIGHT_MM - height).coerceAtLeast(0f)),
+            xMm = clampObjectOrigin(image.xMm, pageWidthMm, width),
+            yMm = clampObjectOrigin(image.yMm, pageHeightMm, height),
             widthMm = width,
             heightMm = height,
         )
@@ -79,12 +79,12 @@ internal object EditorCommands {
         mutateSelected(document, pageIndex, selectedIds) { it.withBounds(rotation = it.rotationDegrees + degrees) }
     }
 
-    fun duplicate(document: EditorDocument, pageIndex: Int, selectedIds: Collection<String>): List<String> {
+    fun duplicate(document: EditorDocument, pageIndex: Int, selectedIds: Collection<String>, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM): List<String> {
         val before = document.snapshot()
         val page = document.pages.getOrNull(pageIndex) ?: return emptyList()
         val copies = page.objects.filter { it.id in selectedIds }.map { obj ->
             when (obj) {
-                is ImageObject -> obj.copy(id = UUID.randomUUID().toString(), xMm = (obj.xMm + 8).coerceAtMost(A4_WIDTH_MM - obj.widthMm), yMm = (obj.yMm + 8).coerceAtMost(A4_HEIGHT_MM - obj.heightMm))
+                is ImageObject -> obj.copy(id = UUID.randomUUID().toString(), xMm = clampObjectOrigin(obj.xMm + 8, pageWidthMm, obj.widthMm), yMm = clampObjectOrigin(obj.yMm + 8, pageHeightMm, obj.heightMm))
                 is TextObject -> obj.copy(id = UUID.randomUUID().toString(), xMm = obj.xMm + 8, yMm = obj.yMm + 8)
             }
         }
@@ -121,17 +121,17 @@ internal object EditorCommands {
         mutateSelected(document, pageIndex, selectedIds) { it.withBounds(x = left) }
     }
 
-    fun scaleGroup(document: EditorDocument, pageIndex: Int, selectedIds: Collection<String>, factor: Float) {
+    fun scaleGroup(document: EditorDocument, pageIndex: Int, selectedIds: Collection<String>, factor: Float, pageWidthMm: Float = A4_WIDTH_MM, pageHeightMm: Float = A4_HEIGHT_MM) {
         val selected = document.pages.getOrNull(pageIndex)?.objects.orEmpty().filter { it.id in selectedIds }
         if (selected.isEmpty()) return
         val centerX = selected.map { it.xMm + it.widthMm / 2 }.average().toFloat()
         val centerY = selected.map { it.yMm + it.heightMm / 2 }.average().toFloat()
         val before = document.snapshot()
         selected.forEach { obj ->
-            val width = (obj.widthMm * factor).coerceIn(8f, A4_WIDTH_MM)
-            val height = (obj.heightMm * factor).coerceIn(8f, A4_HEIGHT_MM)
-            val x = (centerX + (obj.xMm + obj.widthMm / 2 - centerX) * factor - width / 2).coerceIn(0f, (A4_WIDTH_MM - width).coerceAtLeast(0f))
-            val y = (centerY + (obj.yMm + obj.heightMm / 2 - centerY) * factor - height / 2).coerceIn(0f, (A4_HEIGHT_MM - height).coerceAtLeast(0f))
+            val width = (obj.widthMm * factor).coerceIn(8f, pageWidthMm)
+            val height = (obj.heightMm * factor).coerceIn(8f, pageHeightMm)
+            val x = clampObjectOrigin(centerX + (obj.xMm + obj.widthMm / 2 - centerX) * factor - width / 2, pageWidthMm, width)
+            val y = clampObjectOrigin(centerY + (obj.yMm + obj.heightMm / 2 - centerY) * factor - height / 2, pageHeightMm, height)
             document.updateObject(pageIndex, obj.id) { it.withBounds(x = x, y = y, width = width, height = height) }
         }
         document.record(before)

@@ -4843,7 +4843,7 @@
 11-20 13:39:25.573 22673 22718 W System.err: 	at miui.telephony.TelephonyManagerEx.getSubscriberIdForSlot(TelephonyManagerEx.java:861)
 11-20 13:39:25.573 22673 22718 W System.err: 	... 15 more
 11-20 13:39:25.574 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:25.574  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:25.574  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:25.576  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:25.577  2411  2743 D KeyguardViewMediator: updateActivityLockScreenState(false, false)
 11-20 13:39:25.577  2411  2411 D MiuiBlurUtils: clearContainerPassBlur androidx.constraintlayout.widget.ConstraintLayout{84337d7 V.E...... ......ID 41,209-1039,1202 #7f0a0217 app:id/clock_container_style1}
@@ -6267,7 +6267,7 @@
 11-20 13:39:26.059 22726 22726 I edql    : DarkModeManager: setDarkMode: -1
 11-20 13:39:26.060  1558  6062 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 10174. pid: 22726
 11-20 13:39:26.061 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:26.061  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:26.061  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:26.062  2426  2426 I Launcher.DeviceConfig: getMiuiWidgetSizeSpec(5, 4, false) = (927, 779)
 11-20 13:39:26.064  2426  2426 I Launcher.DeviceConfig: getMiuiWidgetSizeSpec(5, 4, false) = (927, 779)
 11-20 13:39:26.065 22726 22726 E FileUtils: err open mi_exception_log errno=2
@@ -7529,7 +7529,7 @@
 11-20 13:39:26.723 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
 11-20 13:39:26.725 22726 22869 D WM-SystemJobScheduler: Reconciling jobs
 11-20 13:39:26.729 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:26.730  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:26.730  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:26.732  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:26.733 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
 11-20 13:39:26.733 21043 21083 I bluetooth: handle_enqueue_next_fragment: acl_packet_credits_: 7, le_acl_packet_credits_: 8, fragments_to_send_: 0
@@ -8114,7 +8114,7 @@
 11-20 13:39:26.897  1558  1710 D SurfaceComposerClient: Transaction::apply InputWindowCommands.focusRequests timestamp=627067078850452, windowName=ccb862f com.miui.home/com.miui.home.launcher.Launcher
 11-20 13:39:26.897 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:26.897   927  1769 I input_focus: sf.setTransactionState transactionId:6691561090942 focusRequests:ccb862f com.miui.home/com.miui.home.launcher.Launcher
-11-20 13:39:26.898  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:26.898  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:26.900  1558  1709 I SmartPower: com.android.settings/1000(17326): visible->invisible(2023ms) R(become invisible) adj=102.
 11-20 13:39:26.900  1558  1709 I PowerHalWrapper: amsBoostNotify pid:17326,activity:com.android.settings.SubSettings, package:com.android.settings, mProcessCreatePackcom.tonerprint 
 11-20 13:39:26.900  1558  1709 I PowerHalWrapper: state: 0 
@@ -8580,7 +8580,7 @@
 11-20 13:39:27.387  1558  6692 D CompatibilityChangeReporter: Compat change id reported: 170503758; UID 10217; state: ENABLED
 11-20 13:39:27.388 22885 23067 W QT      : Support!!
 11-20 13:39:27.388 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:27.388  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:27.388  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:27.389 22885 22885 D LicenseClient: Connecting to the main licensing service...
 11-20 13:39:27.390 22885 23067 I libMEOW_gift: open /data/system/mcd/arc.ini
 11-20 13:39:27.390  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
@@ -8754,7 +8754,7 @@
 11-20 13:39:27.725   864   955 I libPowerHal: [PE] MTKPOWER_HINT_APP_TOUCH update cmd:3408600 param:1
 11-20 13:39:27.725 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:27.725 22885 23056 D nativeloader: Load /data/app/~~FvSARJ41hizYT2z94s1-aQ==/net.one97.paytm-yzwpBDQDvwcFdFh4zHP0cA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libitsobciw.so using class loader ns clns-5 (caller=/data/app/~~FvSARJ41hizYT2z94s1-aQ==/net.one97.paytm-yzwpBDQDvwcFdFh4zHP0cA==/base.apk!classes7.dex): ok
-11-20 13:39:27.725  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:27.725  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:27.727 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
 11-20 13:39:27.729  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:27.729  1558  3073 D FileUtils: Rounded bytes from 7918284800 to 8000000000
@@ -9189,7 +9189,7 @@
 11-20 13:39:28.210 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
 11-20 13:39:28.217 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:28.217  2426  2622 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
-11-20 13:39:28.217  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:28.217  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:28.219  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:28.225  2426  2622 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:28.228 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
@@ -9275,7 +9275,7 @@
 11-20 13:39:28.550 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
 11-20 13:39:28.550 21043 21083 I bluetooth: handle_enqueue_next_fragment: acl_packet_credits_: 7, le_acl_packet_credits_: 8, fragments_to_send_: 0
 11-20 13:39:28.553 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:28.554  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:28.554  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:28.555  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:28.556 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
 11-20 13:39:28.573 21043 21076 I l2c_link: l2c_link_check_send_pkts: No transmit data, skipping
@@ -10433,7 +10433,7 @@
 11-20 13:39:29.545 23363 23363 I MiuiForceDarkConfig: setConfig density:2.750000, mainRule:0, secondaryRule:0, tertiaryRule:0
 11-20 13:39:29.549  1558  2579 D CompatibilityChangeReporter: Compat change id reported: 319212206; UID 10622; state: ENABLED
 11-20 13:39:29.549 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:29.550  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:29.550  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:29.550  1558  2036 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
 11-20 13:39:29.554  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:29.558 23304 23304 D nativeloader: Configuring clns-4 for other apk /data/app/~~_ShzGHfYkvkOzd_DnbOD-g==/com.tonerprint-H2b47WxAwDIUy6wtrOe0MA==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~_ShzGHfYkvkOzd_DnbOD-g==/com.tonerprint-H2b47WxAwDIUy6wtrOe0MA==/lib/arm64:/data/app/~~_ShzGHfYkvkOzd_DnbOD-g==/com.tonerprint-H2b47WxAwDIUy6wtrOe0MA==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/com.tonerprint
@@ -10583,7 +10583,7 @@
 11-20 13:39:29.850 23363 23363 D AutoDensity: autodensity debugEnable = 
 11-20 13:39:29.874 23363 23496 D CompatibilityChangeReporter: Compat change id reported: 247079863; UID 10125; state: ENABLED
 11-20 13:39:29.876 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:29.877  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:29.877  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:29.879  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:29.913 23304 23304 I com.tonerprint: hiddenapi: Accessing hidden method Landroid/os/SystemProperties;->addChangeCallback(Ljava/lang/Runnable;)V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/compose/ui/platform/AndroidComposeView$Companion; (domain=app, TargetSdkVersion=36) using reflection: allowed
 11-20 13:39:29.916 23363 23496 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10125; state: ENABLED
@@ -10875,7 +10875,7 @@
 11-20 13:39:30.377  2411  2524 D SoScSplitScreenController: updateDividerFixedState isFixed:false
 11-20 13:39:30.377 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:30.377   864   955 I libPowerHal: [perfLockAcq] idx:0 hdl:585302 hint:22 pid:864 duration:500 lock_user:mtkpower@1.0-se => ret_hdl:585302
-11-20 13:39:30.378  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:30.378  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:30.379  4325  7119 I FontLog : (REDACTED) Pulling font file for id = %d, cache size = %d
 11-20 13:39:30.379 24952 24952 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():2404 
 11-20 13:39:30.380 24952 24952 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1552 onStartInput(EditorInfo{EditorInfo{packageName=com.tonerprint, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=Bundle[mParcelledData.dataSize=72], hintText=null, hintLocales=[]}}, false)
@@ -11059,7 +11059,7 @@
 11-20 13:39:30.846   864   955 I TouchUtility: notifyAppState error = NULL
 11-20 13:39:30.860 23363 23531 W PackageParser: Unknown element under <manifest>: queries at /product/app/Chrome64/Chrome64.apk Binary XML file line #95
 11-20 13:39:30.870 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:30.871  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:30.871  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:30.872  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:30.877   864   955 I mtkpower@impl: [powerd_req] TIMER_MSG_PERF_LOCK_TIMEOUT hdl:585302
 11-20 13:39:30.877   864   955 I libPowerHal: [perfLockRel] hdl:585302, idx:0
@@ -11115,7 +11115,7 @@
 11-20 13:39:31.005 23103 23422 W .indus.appstore: Weak pointer dereference blocked for 33 milliseconds.
 11-20 13:39:31.016 23103 23414 W BpBinder: Slow Binder: BpBinder transact took 317 ms, interface=com.xiaomi.mipicks.openstore.core.IProcessService, code=1 oneway=false
 11-20 13:39:31.034 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:31.035  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:31.035  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:31.037  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:31.063 23103 23396 W BpBinder: Slow Binder: BpBinder transact took 388 ms, interface=com.xiaomi.mipicks.openstore.core.IProcessService, code=1 oneway=false
 11-20 13:39:31.115  4325 21157 I NearbyDiscovery: (REDACTED) PureOffloadFastPairScanner: eventType=%s, isInternalReq=%s, isScanning=%s, isScanningAllowed=%s
@@ -11205,7 +11205,7 @@
 11-20 13:39:31.186 23363 23531 W PackageParser: Ignoring duplicate uses-permissions/uses-permissions-sdk-m: com.google.android.hangouts.START_HANGOUT in package: com.google.android.gm at: Binary XML file line #387
 11-20 13:39:31.186 23363 23531 W PackageParser: Unknown element under <application>: property at /product/app/Gmail2/Gmail2.apk Binary XML file line #410
 11-20 13:39:31.200 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:31.201  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:31.201  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:31.201  1558  3076 I PowerManagerServiceImpl: Partial wakeLock:[PARTIAL_WAKE_LOCK              'wake:com.google.firebase.messaging' (uid=10125 pid=23363 pkg=com.xiaomi.mipicks)], disabled: true, procState: 19, reason: Process Priority
 11-20 13:39:31.202  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:31.209 23363 23531 W PackageParser: No actions in intent filter at /product/app/Gmail2/Gmail2.apk Binary XML file line #995
@@ -11255,7 +11255,7 @@
 11-20 13:39:31.505 23363 23531 W PackageParser: Unknown element under <application>: uses-native-library at /product/app/LatinImeGoogle/LatinImeGoogle.apk Binary XML file line #430
 11-20 13:39:31.521 23363 23604 I FA      : Tag Manager is not found and thus will not be used
 11-20 13:39:31.532 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:31.532  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:31.532  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:31.534  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:31.551 23363 23664 W .xiaomi.mipicks: Weak pointer dereference blocked for 15 milliseconds.
 11-20 13:39:31.563 23363 23531 W PackageParser: Unknown element under <application>: property at /product/app/MISettings/MISettings.apk Binary XML file line #86
@@ -11360,7 +11360,7 @@
 11-20 13:39:32.023 23363 23531 W PackageParser: Unknown element under <application>: property at /product/app/MIUISystemAppUpdater/MIUISystemAppUpdater.apk Binary XML file line #747
 11-20 13:39:32.025 22726 22726 I fudo    : Validating WorkManager process
 11-20 13:39:32.031 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:32.032  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:32.032  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:32.035  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:32.042 22726 22819 I fudo    : Processes: NONE, true, com.google.android.apps.messaging, com.google.android.apps.messaging
 11-20 13:39:32.057 23363 23531 W PackageParser: Unknown element under <manifest>: queries at /product/app/MIUISystemUIPlugin/MIUISystemUIPlugin.apk Binary XML file line #45
@@ -11461,7 +11461,7 @@
 11-20 13:39:32.654 23363 23531 W PackageParser: Unknown element under <application>: property at /product/app/MiTrustService/MiTrustService.apk Binary XML file line #52
 11-20 13:39:32.679  4325 22529 I NetworkScheduler: (REDACTED) Error inserting %s
 11-20 13:39:32.698 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:32.698  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:32.698  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:32.701  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:32.731   934   941 D ccci_mdinit: (1):monitor_time_update_thread round:60480 ########
 11-20 13:39:32.791  4325 22894 W FA-SVC  : Data lost. Too many events stored on disk, deleted. appId: com.xiaomi.mipicks, 1
@@ -11504,7 +11504,7 @@
 11-20 13:39:32.863 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:32.864  1558  2022 I MiuiNetworkPolicy: updateUidState uid = 10125, uidState = 10
 11-20 13:39:32.865 23363 23363 I Indus-ServiceUtils: stop foreground service: CloudConfigSyncService
-11-20 13:39:32.867  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:32.867  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:32.868  1558  2022 I MiuiNetworkPolicy: updateUidState uid = 10125, uidState = 19
 11-20 13:39:32.868  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:32.892 23363 23531 W PackageParser: Unknown element under <application>: uses-native-library at /product/app/Photos/Photos.apk Binary XML file line #4131
@@ -11572,7 +11572,7 @@
 11-20 13:39:33.027   864   955 I libPowerHal: [PE] MTKPOWER_HINT_APP_TOUCH update cmd:3408600 param:1
 11-20 13:39:33.027   864   955 I libPowerHal: [PE] MTKPOWER_HINT_APP_TOUCH update cmd:1000000 param:0
 11-20 13:39:33.029 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:33.030  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:33.030  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:33.032 22726 22957 I dnem    : Cached availability not found for simId: redacted-pii:sim_id[chars:20,last3:07F]
 11-20 13:39:33.033  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:33.040 23304 23304 D MiuiMultiWindowUtils: freeform resolution args raw data:{  "wide_default":{    "freeform_args": {        "vertical_portrait":{"aspect_ratio":0.626, "original_ratio":0.5643,"original_scale":0.74,"top_margin":0.168,"left_margin":0.484},        "horizontal_portrait":{"aspect_ratio":0.626, "original_ratio":0.5643,"original_scale":0.74,"top_margin":0.1222,"left_margin":0.59745},        "vertical_landscape":{"aspect_ratio":1.6, "original_ratio":1,"original_scale":0.604,"top_margin":0.2596,"left_margin":0.2624},        "horizontal_landscape":{"aspect_ratio":1.6, "original_ratio":1,"original_scale":0.604,"top_margin":0.213,"left_margin":0.3758}    },    "mini_freeform_args":{        "vertical_portrait":{"original_ratio":0.147},        "horizontal_portrait":{"original_ratio":0.147},        "vertical_landscape":{"original_ratio":0.165},        "horizontal_landscape":{"original_ratio":0.165}    }  },  "narrow_default": {    "freeform_args": {        "vertical_portrait":{"aspect_ratio":0.626, "original_ratio":1,"original_scale":0.74,"top_margin":0.0753,"left_margin":-1},        "horizontal_portrait":{"aspect_ratio":0.626, "original_ratio":1,"original_scale":0.5756,"top_margin":-1,"left_margin":0.0753},        "vertical_landscape":{"aspect_ratio":1.6, "original_ratio":0.6847,"original_scale":0.587,"top_margin":0.0753,"left_margin":-1},        "horizontal_landscape":{"aspect_ratio":1.6, "original_ratio":0.6847,"original_scale":0.587,"top_margin":-1,"left_margin":0.0753}    },    "mini_freeform_args":{        "vertical_portrait":{"original_ratio":0.26},        "horizontal_portrait":{"original_ratio":0.26},        "vertical_landscape":{"original_ratio":0.293},        "horizontal_landscape":{"original_ratio":0.293}    }  },  "regular_default": {    "freeform_args": {      "vertical_portrait":{"aspect_ratio":0.625, "original_ratio":1,"original_scale":0.7,"top_margin":0.109,"left_margin":-1},      "horizontal_portrait":{"aspect_ratio":0.6667, "original_ratio":1,"original_scale":0.6102,"top_margin":-1,"left_margin":0.026},      "vertical_landscape":{"aspect_ratio":1.6, "original_ratio":1,"original_scale":0.4244,"top_margin":0.109,"left_margin":-1},      "horizontal_landscape":{"aspect_ratio":1.6, "original_ratio":1,"original_scale":0.4244,"top_margin":-1,"left_margin":0.026}    },    "mini_freeform_args":{      "vertical_portrait":{"original_ratio":0.25},      "horizontal_portrait":{"original_ratio":0.25},      "vertical_landscape":{"original_ratio":0.25},      "horizontal_landscape":{"original_ratio":0.25}    }  },  "pad_default": {    "freeform_args": {      "vertical_portrait":{"aspect_ratio":0.5625, "original_ratio":0.375,"original_scale":0.835,"top_margin":0.049,"left_margin":0.2775},      "horizontal_portrait":{"aspect_ratio":0.5625, "original_ratio":0.375,"original_scale":0.835,"top_margin":-1,"left_margin":0.6525},      "vertical_landscape":{"aspect_ratio":-1, "original_ratio":1,"original_scale":0.468,"top_margin":0.049,"left_margin":-1},      "horizontal_landscape":{"aspect_ratio":-1, "original_ratio":1,"original_scale":0.468,"top_margin":-1,"left_margin":0.4976}    },    "mini_freeform_args":{      "vertical_portrait":{"original_ratio":0.144},      "horizontal_portrait":{"original_ratio":0.144},      "vertical_landscape":{"original_ratio":0.2},      "horizontal_landscape":{"original_ratio":0.2}    }  }}
@@ -11743,7 +11743,7 @@
 11-20 13:39:33.356 18558 18578 I AT      : [0] AT< +ERFTX: 11,5,0,0,0,0,0,127,157279,5034 (RIL_CMD_READER_1, tid:504801242352)
 11-20 13:39:33.356 18502 18529 E RILMUXD : 2773:extract_frames(): fsync() failed (-1, 22 - Invalid argument)
 11-20 13:39:33.356 18558 18578 I AT      : [0] AT< OK (RIL_CMD_READER_1, tid:504801242352)
-11-20 13:39:33.357  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:33.357  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:33.358 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:33.361  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:33.362  2400  2599 D RILJ    : [9444]< GET_ACTIVITY_INFO ModemActivityInfo{ mTimestamp=1123952740 mSleepTimeMs=157279 mIdleTimeMs=5034 mActivityStatsTechSpecificInfo=[{mRat=UNKNOWN,mFrequencyRange=UNKNOWN,mTxTimeMs[]=[0, 0, 0, 0, 0],mRxTimeMs=127}]} [PHONE0]
@@ -12174,12 +12174,12 @@
 11-20 13:39:34.847   864   911 I libPerfCtl: xgfGetFPS pid:17326 fps:-1
 11-20 13:39:34.847   864   911 I libPerfCtl: xgfGetFPS pid:23304 fps:122
 11-20 13:39:34.849 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:34.850  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:34.850  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:34.853  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:34.911 23304 23734 D ProfileInstaller: Installing profile for com.tonerprint
 11-20 13:39:34.946  4325 22676 I NetworkScheduler: (REDACTED) Error inserting %s
 11-20 13:39:35.017 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:35.018  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:35.018  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:35.023  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:35.053  4325 22894 W FA-SVC  : Data lost. Too many events stored on disk, deleted. appId: com.xiaomi.mipicks, 1
 11-20 13:39:35.181  1558  2380 I NetworkAccelerateSwitchService: EVENT_SCREEN_ON
@@ -12660,7 +12660,7 @@
 11-20 13:39:35.862 23735 23735 D FramePredict: init success
 11-20 13:39:35.862 23735 23735 W libc    : Access denied finding property "ro.vendor.perf.scroll_opt"
 11-20 13:39:35.866 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:35.866  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:35.866  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:35.869  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:35.870   822   822 D Zygote  : Forked child process 23802
 11-20 13:39:35.870 23735 23787 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
@@ -13145,7 +13145,7 @@
 11-20 13:39:36.352   864   955 I libPowerHal: [PD] MTKPOWER_HINT_PROCESS_CREATE update cmd:300c000 param:0
 11-20 13:39:36.357 23735 23787 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:36.357 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:36.358  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:36.358  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:36.360  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:36.365 23735 23787 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:36.368 17326 17332 W ndroid.settings: ApkAssets: Deleting an ApkAssets object '<empty> and /product/app/XmsCore/XmsCore.apk' with 1 weak references
@@ -13355,7 +13355,7 @@
 11-20 13:39:37.013 23735 23787 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:37.014  5060  5094 I VideoToolBoxService: splitMode: onfalse
 11-20 13:39:37.016 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:37.017  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:37.017  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:37.017 23304 23304 I wm_on_activity_result_called: [0,164559408,com.tonerprint.MainActivity,ACTIVITY_RESULT,21]
 11-20 13:39:37.020  5060  5094 D FreeformUtil: retrieveFirstNoFreeformRootTaskInfo: windowMode = 1
 11-20 13:39:37.020  5060  5094 I VideoToolBoxService: not support vtb. skipExit : false
@@ -13645,7 +13645,7 @@
 11-20 13:39:38.676   927   927 I MI-SF   : surfaceflinger setreAffinity reTid=989
 11-20 13:39:38.793  1296  1353 D ULogGuard: Monitoring: 9 threads, 0 requests, 0 time-bombs; 7 guards. ResetFlags = 0x7
 11-20 13:39:38.834 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:38.836  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:38.836  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:38.841  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:38.849   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:39:38.849   864   911 I libPerfCtl: xgfGetFPS pid:2426 fps:-1
@@ -13769,7 +13769,7 @@
 11-20 13:39:40.145 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.149 23103 23885 D nativeloader: Load /data/app/~~4Pibd2ANd1Y8YDA7IIlsJA==/com.indus.appstore-h1ZIi7-m8pAU7G8LjP87Kw==/base.apk!/lib/arm64-v8a/libphonepe-cryptography-support-lib.so using class loader ns clns-5 (caller=<unknown>): ok
 11-20 13:39:40.150 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:40.151  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:40.151  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:40.152 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.154  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:40.162 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -13799,7 +13799,7 @@
 11-20 13:39:40.300 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.308 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.313 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:40.314  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:40.314  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:40.317  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:40.317 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.325 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -13926,7 +13926,7 @@
 11-20 13:39:40.973  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.pay.service.BIND dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
 11-20 13:39:40.978 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.981 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:40.982  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:40.982  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:40.985  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:40.986 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:40.996 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -14146,7 +14146,7 @@
 11-20 13:39:41.475 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:41.478 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:41.479 22726 22825 I dxlp    : isDefaultSmsApp: true [CONTEXT class_name="PhoneConfiguration" ]
-11-20 13:39:41.479  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:41.479  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:41.483  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:41.485 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:41.489 22726 22883 I dncu    : isEnabledRcsConfigAvailable for simId redacted-pii:sim_id[chars:20,last3:07F]: true
@@ -14261,7 +14261,7 @@
 11-20 13:39:41.641 22726 22835 I eogy    : System Binding updated [CONTEXT thread_id=1229 ]
 11-20 13:39:41.647  1558  3073 D PackageManager: set app component=ComponentInfo{com.google.android.apps.messaging/com.google.android.apps.messaging.auto.MessagingTemplateScreenServiceModule} enabled state: 1 from com.google.android.apps.messaging,uid=10174,pid=22726
 11-20 13:39:41.648 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:41.649  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:41.649  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:41.650 22726 22883 D WM-GreedyScheduler: Ignoring {WorkSpec: 1fa14d32-29ce-435d-bded-ab503245fd51}. Requires device idle.
 11-20 13:39:41.650 22726 22883 D WM-GreedyScheduler: Ignoring {WorkSpec: cb4c72f6-c406-4001-a189-5a632f066a84}. Requires ContentUri triggers.
 11-20 13:39:41.651 22726 22883 D WM-GreedyScheduler: Ignoring {WorkSpec: a4422a57-aef2-4346-9d5a-0aaa517d52cb}. Requires device idle.
@@ -14612,7 +14612,7 @@
 11-20 13:39:42.309 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:42.317 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:42.318 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:42.319  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:42.319  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:42.324  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:42.325 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:42.334 23304 23468 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -14659,7 +14659,7 @@
 11-20 13:39:42.850   864   911 I libPerfCtl: xgfGetFPS pid:23304 fps:120
 11-20 13:39:42.850   864   911 I libPerfCtl: xgfGetFPS pid:23735 fps:-1
 11-20 13:39:42.983 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:42.985  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:42.985  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:42.989  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:43.295 30329 30329 I WifiHAL : Get link layer stats
 11-20 13:39:43.295 30329 30329 I WifiHAL : GetLinkStatsCommand::create
@@ -14681,7 +14681,7 @@
 11-20 13:39:43.355  4325 23933 I Authzen : [DeviceStateSyncManager] The server is in sync with current state. Nothing to do
 11-20 13:39:43.447  1558  2097 I SmartPower: com.indus.appstore/10622(23103): background->idle(3000ms) R(broadcast start Intent { act=android.net.conn.CONNECTIVITY_CHANGE flg=0x4200010 (has extras) }) adj=905.
 11-20 13:39:43.638 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:43.640  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:43.640  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:43.646  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:43.809  1558  1990 D MIUIInput: [MotionEvent] publisher action=0x0, deviceId=3, 627083993, channel '6fd5fb2 com.tonerprint/com.tonerprint.MainActivity (server)'
 11-20 13:39:43.809  1558  1990 D MIUIInput: [MotionEvent] publisher action=0x4, deviceId=3, 627083993, channel '29c9ed NavigationBar0 (server)'
@@ -15473,7 +15473,7 @@
 11-20 13:39:45.080  4325  4325 D BoundBrokerSvc: onRebind: Intent { act=com.google.android.gms.libs.gmscorelogger.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentDirectBootAwareApiService }
 11-20 13:39:45.102  1558  1720 I am_pss  : [22555,10175,com.google.android.apps.wellbeing,21633024,19939328,413696,107331584,0,19,21]
 11-20 13:39:45.122 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:45.124  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:45.124  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:45.128  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:45.181  1558  2140 D WifiFeatureControl: set dync wbh enable: false, lastState: -1, netValid: 0
 11-20 13:39:45.404  1558  1946 W ProcessStats: Tracking association SourceState{a450417 com.xiaomi.bluetooth/1002 Fgs #2837430} whose proc state 3 is better than process ProcessState{e63c195 com.xiaomi.mi_connect_service/1000 pkg=com.xiaomi.mi_connect_service} proc state 8 (302 skipped)
@@ -15487,7 +15487,7 @@
 11-20 13:39:45.581   864   955 I libPowerHal: [PD] MTKPOWER_HINT_EXT_LAUNCH update cmd:1408300 param:0
 11-20 13:39:45.582   864   955 I libPowerHal: [PD] MTKPOWER_HINT_EXT_LAUNCH update cmd:1000000 param:-1
 11-20 13:39:45.789 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:45.790  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:45.790  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:45.795  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:45.851   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:39:45.851   864   911 I libPerfCtl: xgfGetFPS pid:23304 fps:-1
@@ -15593,7 +15593,7 @@
 11-20 13:39:46.717 21043 21112 I bt_stack: [INFO:le_scanning_manager.cc(245)] ScanFilterAdd in shim layer
 11-20 13:39:46.718 21043 21112 I bt_stack: [INFO:le_scanning_manager.cc(206)] ScanFilterParamSetup in shim layer
 11-20 13:39:46.774 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:46.776  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:46.776  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:46.781  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:46.851   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:39:46.852   864   911 I libPerfCtl: xgfGetFPS pid:23304 fps:-1
@@ -15817,7 +15817,7 @@
 11-20 13:39:47.590 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:47.598 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:47.604 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:47.606  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:47.606  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:47.607 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:47.612  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:47.616 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -16107,7 +16107,7 @@
 11-20 13:39:48.914  1558  1720 I am_pss  : [22885,10510,net.one97.paytm,100140032,79585280,336896,253616128,0,19,20]
 11-20 13:39:48.934  1558  1720 I am_pss  : [22665,10845,com.linkedin.android,115222528,112615424,371712,217628672,0,19,18]
 11-20 13:39:48.938 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:48.939  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:48.939  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:48.941  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:48.944  1558  1720 I am_pss  : [18229,1000,com.xiaomi.misettings,12497920,10731520,408576,100585472,0,19,9]
 11-20 13:39:48.960  1558  1720 I am_pss  : [18179,1000,com.miui.securitycenter,49187840,42405888,346112,193449984,0,19,15]
@@ -16125,10 +16125,10 @@
 11-20 13:39:49.352  1558  2023 E WifiStaIfaceHidlImpl: getLinkLayerStatsV1_5 failed with status: {.code = ERROR_UNKNOWN, .description = unknown}
 11-20 13:39:49.361  1213  1213 I wificond: station_bandwidth: 
 11-20 13:39:49.606 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:49.607  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:49.607  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:49.613  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:49.773 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:49.775  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:49.775  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:49.779  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:49.852   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:39:49.852   864   911 I libPerfCtl: xgfGetFPS pid:23304 fps:-1
@@ -16139,11 +16139,11 @@
 11-20 13:39:49.857   864   955 I TouchUtility: notifyAppState error = NULL
 11-20 13:39:50.145  1558  2327 D SLM-SRV-SLAService: checktemp temperature = 31918 temperature_average = 31397 isPerformanceMode = false thermal_enable_slm = true
 11-20 13:39:50.270 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:50.271  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:50.271  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:50.275  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:50.389  1558  1720 I am_pss  : [23103,10622,com.indus.appstore,145590272,132042752,344064,286666752,0,19,24]
 11-20 13:39:50.435 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:50.437  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:50.437  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:50.442  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:50.464  2400  2400 D DynamicServiceSarV8550:  ACTION_BATTERY_CHANGED change,USB plug = 2
 11-20 13:39:50.473  1558  1558 D UiModeManager: updateConfigurationLocked: mDockState=0; mCarMode=false; mCar=false; mPowerSave=false; mOverrideNightModeOn=false; mOverrideNightModeOff=false; mComputedNightMode=true; mNightMode=2; uiMode=44
@@ -16191,7 +16191,7 @@
 11-20 13:39:50.852   864   911 I libPerfCtl: xgfGetFPS pid:23304 fps:-1
 11-20 13:39:50.852   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:39:50.933 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:50.934  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:50.934  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:50.937  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:50.959  1558  1725 I SmartPower: com.instagram.android/10707(16928): idle->background(6298ms) R(broadcast start Intent { act=android.intent.action.BATTERY_CHANGED flg=0x60000010 (has extras) }) adj=915.
 11-20 13:39:50.962  1558  1725 I SmartPower: com.instagram.barcelona/10799(20612): idle->background(6301ms) R(broadcast start Intent { act=android.intent.action.BATTERY_CHANGED flg=0x60000010 (has extras) }) adj=915.
@@ -16200,7 +16200,7 @@
 11-20 13:39:51.078 23945 24007 W BpBinder: Slow Binder: BpBinder transact took 468 ms, interface=com.google.android.gms.measurement.internal.IMeasurementService, code=11 oneway=false
 11-20 13:39:51.081  4325 24064 I NetworkScheduler: (REDACTED) Error inserting %s
 11-20 13:39:51.092 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:51.092  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:51.092  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:51.094  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:51.403 18502 18529 E RILMUXD : 2773:extract_frames(): fsync() failed (-1, 22 - Invalid argument)
 11-20 13:39:51.403 18558 18566 I AT      : [0] AT< +ECSQ: 16,42,-345,1,1,-48,-393,4096,45,3 (RIL_URC_READER, tid:504810568944)
@@ -16232,7 +16232,7 @@
 11-20 13:39:51.423  2411  2633 D NetworkController.MobileSignalController(7): ss use aosp level not 0, 4
 11-20 13:39:51.423  2411  2633 D NetworkController.MobileSignalController(7): Show 5G icon, NSA
 11-20 13:39:51.757 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:51.757  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:51.757  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:51.759  4325 23419 W FA-SVC  : Gms url request failed, app: com.dts.freefiremax, GOOGLE_ANALYTICS, m1.hu: Exception in CronetUrlRequest: net::ERR_CONNECTION_REFUSED, ErrorCode=7, InternalErrorCode=-102, Retryable=false
 11-20 13:39:51.759  4325 22894 W FA-SVC  : Network upload failed. Will retry later. code, error: 0, m1.hu: Exception in CronetUrlRequest: net::ERR_CONNECTION_REFUSED, ErrorCode=7, InternalErrorCode=-102, Retryable=false
 11-20 13:39:51.759  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
@@ -16284,7 +16284,7 @@
 11-20 13:39:52.406 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:52.415 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:39:52.416 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
-11-20 13:39:52.417  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:52.417  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:52.422  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:52.424 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:52.431 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -16359,7 +16359,7 @@
 11-20 13:39:53.031   927   927 I MI-SF   : surfaceflinger setAffinity mode=1
 11-20 13:39:53.031   927   927 I MI-SF   : surfaceflinger setreAffinity reTid=989
 11-20 13:39:53.083 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:53.085  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:53.085  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:53.090  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:53.800  1296  1353 D ULogGuard: Monitoring: 9 threads, 0 requests, 0 time-bombs; 7 guards. ResetFlags = 0x7
 11-20 13:39:53.855   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:55
@@ -16382,7 +16382,7 @@
 11-20 13:39:54.531   927   927 I MI-SF   : surfaceflinger setAffinity mode=0
 11-20 13:39:54.531   841  1099 I hwcomposer: [DRMDEV] (0) failed to waitNextVsync: -1  
 11-20 13:39:54.560 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:54.562  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:54.562  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:54.567  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:54.616   841  1094 I hwcomposer: [HWC] (0)fire a callback of refresh to SF[4]  
 11-20 13:39:54.632   927   927 I BufferQueueProducer: [FramebufferSurface](this:0xb400007a2ace78d0,id:-1,api:1,p:927,c:927) queueBuffer: fps=0.62 dur=1604.34 max=1604.34 min=1604.34
@@ -16432,12 +16432,12 @@
 11-20 13:39:56.105  1558  1558 D AlarmManager: mBroadcastRefCount -> 0
 11-20 13:39:56.105  1558  1558 D AlarmManager: mPendingIntent -> PendingIntent{2ec412e: PendingIntentRecord{1d2d499 com.google.android.gms/com.google.android.gms.scheduler broadcastIntent}}
 11-20 13:39:56.212 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:56.214  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:56.214  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:56.219  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:56.295  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.service.START pkg=com.google.android.gms }
 11-20 13:39:56.311  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.notifications.capping.api.NotificationsCappingApiService.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
 11-20 13:39:56.374 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:56.376  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:56.376  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:56.381  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:56.524 18502 18529 E RILMUXD : 2773:extract_frames(): fsync() failed (-1, 22 - Invalid argument)
 11-20 13:39:56.524 18558 18566 I AT      : [0] AT< +ECSQ: 12,43,-337,1,1,-55,-392,4096,42,3 (RIL_URC_READER, tid:504810568944)
@@ -16472,14 +16472,14 @@
 11-20 13:39:56.858   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:39:56.858   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:39:56.866 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:56.868  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:56.868  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:56.871  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.cloudmessaging.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
 11-20 13:39:56.881  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:56.884  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.mobstore.service.START pkg=com.google.android.gms }
 11-20 13:39:57.016 17703 17703 D MemoryOptimizationService: wifiDisplayOnSetting: true wifiP2pEnabled: false
 11-20 13:39:57.016 17703 17703 D MemoryOptimizationService: wifiDisplayOnSetting or wifiP2pEnabled return
 11-20 13:39:57.519 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:57.521  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:57.521  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:57.531  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:57.569  2400  2400 D DynamicServiceSarV8550:  ACTION_BATTERY_CHANGED change,USB plug = 2
 11-20 13:39:57.585  1558  1558 D UiModeManager: updateConfigurationLocked: mDockState=0; mCarMode=false; mCar=false; mPowerSave=false; mOverrideNightModeOn=false; mOverrideNightModeOff=false; mComputedNightMode=true; mNightMode=2; uiMode=44
@@ -16511,10 +16511,10 @@
 11-20 13:39:58.074  1558  1725 I SmartPower: com.google.android.youtube/10194(20156): idle->background(4109ms) R(broadcast start Intent { act=android.intent.action.BATTERY_CHANGED flg=0x60000010 (has extras) }) adj=905.
 11-20 13:39:58.076  1558  1725 I SmartPower: com.miui.android.fashiongallery/10217(23127): idle->background(4109ms) R(broadcast start Intent { act=android.intent.action.BATTERY_CHANGED flg=0x60000010 (has extras) }) adj=905.
 11-20 13:39:58.181 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:58.182  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:58.182  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:58.187  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:58.345 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:58.348  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:58.348  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:58.353  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:58.419 30329 30329 I WifiHAL : Get link layer stats
 11-20 13:39:58.420 30329 30329 I WifiHAL : GetLinkStatsCommand::create
@@ -16539,7 +16539,7 @@
 11-20 13:39:58.859   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:39:58.859   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:39:59.005 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:59.007  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:59.007  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:59.012  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:59.149  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.onboardingconsent.api.ConsentManagerApiService.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
 11-20 13:39:59.376  4325  4325 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.aang.events.services.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
@@ -16599,7 +16599,7 @@
 11-20 13:39:59.655 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:59.661 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:59.667 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:39:59.669  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:39:59.669  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:39:59.670 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:39:59.672  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:39:59.681 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -16852,7 +16852,7 @@
 11-20 13:40:01.160 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:01.167 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:40:01.168 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
-11-20 13:40:01.169  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:01.169  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:01.175  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:01.176 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:01.185 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -16934,7 +16934,7 @@
 11-20 13:40:02.127 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:02.136 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:02.141 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:02.142  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:02.142  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:02.144 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:02.146  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:02.154 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -17163,7 +17163,7 @@
 11-20 13:40:03.284 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:03.292 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:03.300 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:03.301  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:03.301  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:03.301 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:03.303  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:03.308 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
@@ -17180,7 +17180,7 @@
 11-20 13:40:03.400 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:03.408 28133 28151 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
 11-20 13:40:03.467 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:03.468  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:03.468  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:03.472   841  1094 I hwcomposer: [HWC] (0)fire a callback of refresh to SF[4]  
 11-20 13:40:03.474  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:03.490   927   927 I BufferQueueProducer: [FramebufferSurface](this:0xb400007a2ace78d0,id:-1,api:1,p:927,c:927) queueBuffer: fps=0.46 dur=2172.96 max=2172.96 min=2172.96
@@ -17202,10 +17202,10 @@
 11-20 13:40:03.982   927   927 I MI-SF   : surfaceflinger setAffinity mode=1
 11-20 13:40:03.983   927   927 I MI-SF   : surfaceflinger setreAffinity reTid=989
 11-20 13:40:04.133 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:04.134  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:04.134  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:04.139  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:04.302 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:04.304  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:04.304  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:04.308  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:04.315  4325 21157 I NearbyDiscovery: (REDACTED) %s
 11-20 13:40:04.317  4325 21157 I NearbyDiscovery: (REDACTED) %s
@@ -17218,7 +17218,7 @@
 11-20 13:40:04.468  1558  2023 E WifiStaIfaceHidlImpl: getLinkLayerStatsV1_5 failed with status: {.code = ERROR_UNKNOWN, .description = unknown}
 11-20 13:40:04.477  1213  1213 I wificond: station_bandwidth: 
 11-20 13:40:04.802 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:04.804  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:04.804  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:04.809  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:04.862   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:40:04.863   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
@@ -17227,7 +17227,7 @@
 11-20 13:40:04.866   864   955 E UxUtility: notifyAppState error = NULL
 11-20 13:40:04.866   864   955 I TouchUtility: notifyAppState error = NULL
 11-20 13:40:04.965 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:04.966  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:04.966  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:04.972  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:05.563 23735 23750 W oid.documentsui: Cleared Reference was only reachable from finalizer (only reported once)
 11-20 13:40:05.583 23735 23755 W oid.documentsui: ApkAssets: Deleting an ApkAssets object '<empty> and /system/priv-app/ExternalStorageProvider/ExternalStorageProvider.apk' with 1 weak references
@@ -17240,7 +17240,7 @@
 11-20 13:40:05.588 23735 23755 W System  : A resource failed to call AbstractCursor.close. 
 11-20 13:40:05.588 23735 23755 W System  : A resource failed to call AbstractCursor.close. 
 11-20 13:40:05.624 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:05.626  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:05.626  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:05.632  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:05.776  1558  2022 D MiuiNetworkPolicy: updateLimit mLimitEnabled=false,enabled=true,mNetworkPriorityMode=255,mThermalForceMode=0
 11-20 13:40:05.777  1558  2022 I MiuiNetworkPolicy: getEnableLimitTimeout when thermal mode is:0
@@ -17250,7 +17250,7 @@
 11-20 13:40:05.898  4325 23943 I NearbyMediums: No BLE Fast/GATT advertisements found in the latest cycle.
 11-20 13:40:05.898  4325 23943 I NearbyMediums: Current Tracked Scanning Clients are : {NearbyConnections.EnvironmentMonitor, NearbySharing}
 11-20 13:40:06.292 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:06.294  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:06.294  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:06.300  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:06.568   841  1099 I hwcomposer: [DRMDEV] (0) failed to waitNextVsync: -1  
 11-20 13:40:06.572   841  1099 I hwcomposer: [DRMDEV] (0) failed to waitNextVsync: -1  
@@ -17283,7 +17283,7 @@
 11-20 13:40:06.863   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:40:06.863   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:40:06.953 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:06.954  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:06.954  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:06.959  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:06.969 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x2 addr_type=0x1
 11-20 13:40:06.970  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: nulladdress: XX:XX:XX:XX:4D:27
@@ -17317,22 +17317,22 @@
 11-20 13:40:08.034 18558 24095 I ip_mac  : [Get_Mac_Addr] get success, ip = 192.168.1.254, MAC = 40:33:06:F0:08:98
 11-20 13:40:08.036 18502 18529 E RILMUXD : 2773:extract_frames(): fsync() failed (-1, 22 - Invalid argument)
 11-20 13:40:08.108 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:08.109  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:08.109  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:08.112  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:08.439 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:08.441  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:08.441  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:08.446  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:08.807  1296  1353 D ULogGuard: Monitoring: 9 threads, 0 requests, 0 time-bombs; 7 guards. ResetFlags = 0x7
 11-20 13:40:08.867   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:40:08.868   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:40:09.420 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:09.423  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:09.423  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:09.428  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:09.869   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:40:10.171  1558  2327 D SLM-SRV-SLAService: checktemp temperature = 31939 temperature_average = 31623 isPerformanceMode = false thermal_enable_slm = true
 11-20 13:40:10.238  1558  1720 I am_pss  : [22726,10174,com.google.android.apps.messaging,129973248,125018112,372736,231493632,0,19,38]
 11-20 13:40:10.240 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:10.241  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:10.241  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:10.246  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:10.510 30329 30329 I WifiHAL : Get link layer stats
 11-20 13:40:10.510 30329 30329 I WifiHAL : GetLinkStatsCommand::create
@@ -17369,18 +17369,18 @@
 11-20 13:40:10.712 18558 18564 D RtcRilClientController: client 1001 handle requestComplete
 11-20 13:40:10.712  1311  1311 I thermal_repeater: [recvMdThermalInfo] ret=24, strLen=127,  3, 37, -50, 0, 32767, 3
 11-20 13:40:10.732 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:10.733  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:10.733  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:10.738  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:10.871   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:40:10.871   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
 11-20 13:40:10.894 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:10.896  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:10.896  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:10.901  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:11.390 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:11.391  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:11.391  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:11.396  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:11.550 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:11.552  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:11.552  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:11.557  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:11.660  2400  2400 D MiuiNetworkControllerImpl[0]: setOptimizedLevel optimizedLevel:0
 11-20 13:40:11.662  2400  2400 D MiuiNetworkControllerImpl[0]: Screen on for display=Display id 0: DisplayInfo{"Built-in Screen", displayId 0, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, real 1080 x 2400, largest app 2306 x 2262, smallest app 1080 x 942, appVsyncOff 1199999, presDeadline 14800000, mode 2120.00001, defaultMode 2, modes [{id=1, width=1080, height=2400, fps=60.0, alternativeRefreshRates=[30.000002, 90.0, 120.00001], supportedHdrTypes=[1, 2, 3, 4]}, {id=2, width=1080, height=2400, fps=120.00001, alternativeRefreshRates=[30.000002, 60.0, 90.0], supportedHdrTypes=[1, 2, 3, 4]}, {id=3, width=1080, height=2400, fps=90.0, alternativeRefreshRates=[30.000002, 60.0, 120.00001], supportedHdrTypes=[1, 2, 3, 4]}, {id=4, width=1080, height=2400, fps=30.000002, alternativeRefreshRates=[60.0, 90.0, 120.00001], supportedHdrTypes=[1, 2, 3, 4]}], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[1, 2, 3, 4], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, userDisabledHdrTypes [], minimalPostProcessingSupported false, rotation 0, state ON, committedState ON}, DisplayMetrics{density=2.75, width=1080, height=2262, scaledDensity=2.75, xdpi=394.409, ydpi=394.409}, isValid=true
@@ -17435,15 +17435,15 @@
 11-20 13:40:11.903  2400  2880 D MiuiTelephonyDFS: getVoiceRat = 13
 11-20 13:40:11.903  2400  2880 D MiuiTelephonyDFS: getSnr = 7
 11-20 13:40:12.048 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:12.049  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:12.049  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:12.054  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:12.209 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:12.211  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:12.211  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:12.216  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:12.871 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
 11-20 13:40:12.872   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:40:12.872   864   911 I libPerfCtl: xgfGetFPS pid:28133 fps:-1
-11-20 13:40:12.873  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:12.873  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:12.878  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:13.233  2308 32507 D IpClient/wlan0: addressUpdated: 2404:7c80:55:c6ad:5226:5164:b2e4:568a/64 on ifindex 33 flags 0x00000900 scope 0 deprecationTime 1127592608 expirationTime 1210392608
 11-20 13:40:13.234  2308 32507 D IpClient/wlan0: addressUpdated: 2404:7c80:55:c6ad:15ed:220a:dd44:bec3/64 on ifindex 33 flags 0x00000001 scope 0 deprecationTime 1127592612 expirationTime 1210392612
@@ -17461,7 +17461,7 @@
 11-20 13:40:13.532 30329 30329 I WifiHAL : wifi_get_link_stats: result=-1
 11-20 13:40:13.533  1558  2023 E WifiStaIfaceHidlImpl: getLinkLayerStatsV1_5 failed with status: {.code = ERROR_UNKNOWN, .description = unknown}
 11-20 13:40:13.541 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:13.544  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:13.544  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:13.544  1213  1213 I wificond: station_bandwidth: 
 11-20 13:40:13.548  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:13.680 16928 17023 E MQTTBypassDGWStreamGroupCallbacks.cpp: onStreamGroupError TransientError domain: MNSQUICConnection code: 1 detail: Local error: 0x40000015: 35 seconds timeout
@@ -17507,7 +17507,7 @@
 11-20 13:40:14.758   927   927 I MI-SF   : surfaceflinger setreAffinity reTid=989
 11-20 13:40:14.811  1296  1353 D ULogGuard: Monitoring: 9 threads, 0 requests, 0 time-bombs; 7 guards. ResetFlags = 0x7
 11-20 13:40:15.018 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:15.020  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:15.020  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:15.025  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:15.062  4325  4325 D BoundBrokerSvc: onRebind: Intent { act=com.google.android.gms.libs.gmscorelogger.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentDirectBootAwareApiService }
 11-20 13:40:15.617   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
@@ -17557,15 +17557,15 @@
 11-20 13:40:17.029  2400  2880 D MiuiTelephonyDFS: getVoiceRat = 13
 11-20 13:40:17.029  2400  2880 D MiuiTelephonyDFS: getSnr = 9
 11-20 13:40:17.344 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:17.345  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:17.345  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:17.350  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:17.510 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:17.512  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:17.512  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:17.517  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:17.617   864   911 I libPerfCtl: xgfGetFPS pid:2411 fps:-1
 11-20 13:40:18.002   600 22654 I keystore2: system/security/keystore2/src/watchdog.rs:319 - Watchdog thread idle -> terminating. Have a great day.
 11-20 13:40:18.008 21043 21095 I bt_shim_scanner: handle_remote_properties: handle_remote_properties Update device_type=0x3 addr_type=0x1
-11-20 13:40:18.010  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEÀ€address: XX:XX:XX:XX:7C:DD
+11-20 13:40:18.010  2975 15588 D com.android.bluetooth.ble.app.j1: setScanedData: Name: 650 Pro_BLEï¿½ï¿½address: XX:XX:XX:XX:7C:DD
 11-20 13:40:18.013   602   602 I beanpodkeymaster: Enter BeanpodKeymaster BeginOperation
 11-20 13:40:18.015  4325 21157 I NearbyDiscovery: (REDACTED) BloomFilterAdvManager: Detected bloom filter but too far away, ignoring. %sm, %s
 11-20 13:40:18.018   602   602 I beanpodkeymaster: cmd:4 Received 48 byte response

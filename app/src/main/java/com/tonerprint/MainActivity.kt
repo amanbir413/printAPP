@@ -1,13 +1,19 @@
 package com.tonerprint
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.print.PrintJob
 import android.print.PrintManager
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -27,6 +33,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AlignHorizontalLeft
+import androidx.compose.material.icons.automirrored.filled.BrandingWatermark
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,17 +50,26 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -58,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -76,18 +100,20 @@ class MainActivity : ComponentActivity() {
     private var duplexWorkflow by mutableStateOf<DuplexWorkflowUi?>(null)
     private var activeDuplexPlan: ManualDuplexPlan? = null
     private var activeDuplexSourcePdf: File? = null
+    private var activeDuplexPageNumberConfig: PageNumberConfig = PageNumberConfig()
     private var activeDuplexJob: PrintJob? = null
     private var duplexMonitor: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             TonerPrintTheme {
-                val importPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    if (uri != null) importDocument(uri)
-                }
-                val importPdfObjects = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    if (uri != null) importPdfPagesAsObjects(uri)
+                val importFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) importPickedFile(uri)
                 }
                 val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
                     if (uris.isNotEmpty()) importImages(uris)
@@ -98,8 +124,18 @@ class MainActivity : ComponentActivity() {
                 EditorScreen(
                     document = document, selectedPage = selectedPage, preview = rendered,
                     message = message,
-                    onOpenPdfDocument = { importPdf.launch(arrayOf("application/pdf")) },
-                    onImportPdfObjects = { importPdfObjects.launch(arrayOf("application/pdf")) },
+                    onImportFile = {
+                        importFileLauncher.launch(
+                            arrayOf(
+                                "application/pdf",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                "application/msword",
+                                "application/vnd.ms-powerpoint",
+                                "image/*",
+                            ),
+                        )
+                    },
                     onPickGallery = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onPickFiles = { imageFiles.launch(arrayOf("image/*")) },
                     onSelectPage = { selectPage(it) },
@@ -121,6 +157,156 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        handleIncomingIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(incoming: Intent?) {
+        incoming ?: return
+        when (incoming.action) {
+            Intent.ACTION_SEND -> {
+                val streamUri = readStreamUri(incoming) ?: incoming.data ?: return
+                importPickedFile(streamUri, incoming.type)
+            }
+            Intent.ACTION_VIEW -> {
+                val targetUri = incoming.data ?: readStreamUri(incoming) ?: return
+                importPickedFile(targetUri, incoming.type)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val uris = readStreamUris(incoming)
+                if (uris.isEmpty()) return
+                if (uris.size == 1) {
+                    importPickedFile(uris.first(), incoming.type)
+                } else {
+                    val firstMime = incoming.type ?: contentResolver.getType(uris.first())
+                    if (firstMime?.startsWith("image/") == true) {
+                        importImages(uris)
+                    } else {
+                        lifecycleScope.launch {
+                            val firstDoc = withContext(Dispatchers.IO) {
+                                uris.firstOrNull { uri ->
+                                    val name = resolveRawFileName(uri)
+                                    val mime = contentResolver.getType(uri) ?: incoming.type
+                                    val q = detectQuickKind(name, mime)
+                                    q == ImportedDocumentKind.Pdf || q == ImportedDocumentKind.Docx || q == ImportedDocumentKind.Pptx
+                                }
+                            }
+                            if (firstDoc != null) {
+                                importPickedFile(firstDoc, incoming.type)
+                            } else {
+                                importImages(uris)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun readStreamUri(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+
+    private fun readStreamUris(intent: Intent): List<Uri> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        }
+
+    private fun detectQuickKind(displayName: String?, mimeType: String?): ImportedDocumentKind {
+        val ext = displayName.orEmpty().substringAfterLast('.', "").lowercase()
+        val mime = mimeType?.lowercase().orEmpty()
+        return when {
+            mime == "application/pdf" || ext == "pdf" -> ImportedDocumentKind.Pdf
+            mime.contains("wordprocessingml") || mime == "application/msword" || ext == "docx" -> ImportedDocumentKind.Docx
+            mime.contains("presentationml") || mime == "application/vnd.ms-powerpoint" || ext == "pptx" -> ImportedDocumentKind.Pptx
+            mime.startsWith("image/") || ext in setOf("png", "jpg", "jpeg", "webp", "bmp", "heic", "heif", "gif") -> ImportedDocumentKind.Image
+            else -> ImportedDocumentKind.Unknown
+        }
+    }
+
+    private fun importPickedFile(uri: Uri, hintMimeType: String? = null) {
+        lifecycleScope.launch {
+            var tempFile: File? = null
+            try {
+                val rawName = withContext(Dispatchers.IO) { resolveRawFileName(uri) }
+                val mime = contentResolver.getType(uri) ?: hintMimeType
+                val quick = detectQuickKind(rawName, mime)
+                if (quick == ImportedDocumentKind.Pdf) {
+                    importPdfPagesAsObjects(uri)
+                    return@launch
+                }
+                if (quick == ImportedDocumentKind.Image) {
+                    importImages(listOf(uri))
+                    return@launch
+                }
+
+                // Copy stream to inspect header/ZIP structure or convert Office document into crisp vector PDF.
+                val detected = withContext(Dispatchers.IO) {
+                    val dir = File(cacheDir, "office-import").apply { mkdirs() }
+                    tempFile = File(dir, "import-${System.nanoTime()}.bin")
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(tempFile!!).use { output -> input.copyTo(output) }
+                    } ?: throw IllegalArgumentException("Could not open the selected file.")
+                    val kind = OfficeDocumentImporter.detectKind(tempFile!!, rawName, mime)
+                    if (kind == ImportedDocumentKind.Docx || kind == ImportedDocumentKind.Pptx) {
+                        val mediaDir = File(cacheDir, "office-media-${System.nanoTime()}").apply { mkdirs() }
+                        try {
+                            val parsed = if (kind == ImportedDocumentKind.Pptx) {
+                                OfficeDocumentImporter.parsePptx(tempFile!!, mediaDir)
+                            } else {
+                                OfficeDocumentImporter.parseDocx(tempFile!!, mediaDir)
+                            }
+                            val pdfFile = OfficePdfRenderer.renderToPdf(parsed, File(filesDir, "pdf-objects"))
+                            val dims = PdfPageStore.allPageDimensions(pdfFile)
+                            Triple(kind, pdfFile, dims)
+                        } finally {
+                            mediaDir.deleteRecursively()
+                        }
+                    } else {
+                        Triple(kind, null, emptyList())
+                    }
+                }
+
+                val (kind, convertedPdf, convertedDims) = detected
+                when (kind) {
+                    ImportedDocumentKind.Pdf -> importPdfPagesAsObjects(uri)
+                    ImportedDocumentKind.Docx, ImportedDocumentKind.Pptx -> {
+                        val pdfFile = requireNotNull(convertedPdf) { "Could not convert document." }
+                        require(convertedDims.isNotEmpty()) { "Converted document has no pages." }
+                        val title = resolveDisplayName(uri)
+                        val previousSource = sourcePdf
+                        document.replaceWithPdfObjects(pdfFile.absolutePath, convertedDims, title)
+                        sourcePdf = null
+                        if (previousSource != null && previousSource != activeDuplexSourcePdf) {
+                            previousSource.delete()
+                        }
+                        selectedPage = 0
+                        rendered = null
+                        message = null
+                    }
+                    ImportedDocumentKind.Image -> importImages(listOf(uri))
+                    ImportedDocumentKind.Unknown -> {
+                        message = "Unsupported file type. Share or open a PDF, DOCX, PPTX, or image."
+                    }
+                }
+            } catch (error: Exception) {
+                message = "Could not open file: ${error.message ?: "unsupported or damaged file"}"
+            } finally {
+                tempFile?.delete()
+            }
+        }
     }
 
     private fun selectPage(index: Int) {
@@ -134,9 +320,17 @@ class MainActivity : ComponentActivity() {
         try {
             val manager = getSystemService(PRINT_SERVICE) as PrintManager
             val snapshot = document.pages.toList()
+            val numberConfig = document.pageNumberConfig
             manager.print(
                 "TonerPrint document",
-                TonerPrintDocumentAdapter(this, snapshot, sourcePdf, onFinished = { printJobActive = false }),
+                TonerPrintDocumentAdapter(
+                    context = this,
+                    pages = snapshot,
+                    sourcePdf = sourcePdf,
+                    onFinished = { printJobActive = false },
+                    pageNumberConfig = numberConfig,
+                    resolvedPageNumbers = snapshot.indices.map { it + 1 },
+                ),
                 null,
             )
             printJobActive = true
@@ -152,6 +346,7 @@ class MainActivity : ComponentActivity() {
         activeDuplexPlan = try { planManualDuplex(snapshot, config) }
         catch (error: Exception) { message = "Could not prepare manual double-sided printing: ${error.message}"; return }
         activeDuplexSourcePdf = sourcePdf
+        activeDuplexPageNumberConfig = document.pageNumberConfig
         duplexWorkflow = DuplexWorkflowUi(DuplexUiStage.FrontPrinting, config, snapshot.size, activeDuplexPlan!!.physicalSheetCount)
         submitDuplexPass(DuplexPass.Front)
     }
@@ -170,6 +365,7 @@ class MainActivity : ComponentActivity() {
         val items = if (pass == DuplexPass.Front) plan.frontPass else plan.reversePass
         val pages = items.map { it.page }
         val rotations = items.map { it.rotationDegrees }
+        val pageNumbers = items.map { it.sourcePageNumber }
         val label = if (pass == DuplexPass.Front) "TonerPrint · Front sides" else "TonerPrint · Reverse sides"
         try {
             printJobActive = true
@@ -184,6 +380,8 @@ class MainActivity : ComponentActivity() {
                     pageRotationsDegrees = rotations,
                     requireAllPages = true,
                     printLabel = label,
+                    pageNumberConfig = activeDuplexPageNumberConfig,
+                    resolvedPageNumbers = pageNumbers,
                 ),
                 null,
             )
@@ -262,27 +460,6 @@ class MainActivity : ComponentActivity() {
         selectPage(selectedPage.coerceAtMost(document.pages.lastIndex))
     }
 
-    private fun importDocument(uri: Uri) {
-        lifecycleScope.launch {
-            var imported: File? = null
-            try {
-                imported = withContext(Dispatchers.IO) { PdfPageStore.importPdf(uri, contentResolver, cacheDir) }
-                val pageGeometry = withContext(Dispatchers.IO) { PdfPageStore.allPageGeometryMm(imported!!) }
-                require(pageGeometry.isNotEmpty()) { "This PDF has no pages." }
-                sourcePdf?.takeIf { it != imported }?.delete()
-                sourcePdf = imported
-                val displayName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported PDF"
-                document.replaceWithPdf(displayName, pageGeometry)
-                selectedPage = 0
-                renderPage()
-                message = null
-            } catch (e: Exception) {
-                imported?.takeIf { it != sourcePdf }?.delete()
-                message = "Could not import PDF: ${e.message ?: "unsupported or damaged file"}"
-            }
-        }
-    }
-
     private fun renderPage() {
         val index = selectedPage
         val file = sourcePdf
@@ -309,19 +486,38 @@ class MainActivity : ComponentActivity() {
                 }
                 val dimensions = withContext(Dispatchers.IO) { PdfPageStore.allPageDimensions(imported!!) }
                 require(dimensions.isNotEmpty()) { "This PDF has no pages." }
-                val displayName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported PDF"
+                val displayName = resolveDisplayName(uri)
                 val previousSource = sourcePdf
                 document.replaceWithPdfObjects(imported!!.absolutePath, dimensions, displayName)
                 sourcePdf = null
-                previousSource?.delete()
+                if (previousSource != null && previousSource != activeDuplexSourcePdf) {
+                    previousSource.delete()
+                }
                 selectedPage = 0
                 rendered = null
                 message = null
             } catch (error: Exception) {
                 imported?.takeIf { it != sourcePdf && document.pages.none { page -> page.objects.any { obj -> (obj as? ImageObject)?.assetPath == it.absolutePath } } }?.delete()
-                message = "Could not import PDF pages as objects: ${error.message ?: "unsupported or damaged file"}"
+                message = "Could not import PDF: ${error.message ?: "unsupported or damaged file"}"
             }
         }
+    }
+
+    private fun resolveRawFileName(uri: Uri): String? {
+        val queried = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else null
+            }
+        }.getOrNull()
+        return queried?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/')
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        val raw = resolveRawFileName(uri)
+        return raw?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Imported file"
     }
 
     private fun importImages(uris: List<Uri>) {
@@ -340,20 +536,28 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val pageModel = document.pages.getOrNull(targetPage)
+            val pageWidthMm = pageModel?.widthMm ?: A4_WIDTH_MM
+            val pageHeightMm = pageModel?.heightMm ?: A4_HEIGHT_MM
             imported.forEachIndexed { index, (file, width, height) ->
                 val aspect = width.toFloat() / height.coerceAtLeast(1)
-                val objectWidth = min(86f, 100f * aspect).coerceAtLeast(28f)
-                val objectHeight = (objectWidth / aspect).coerceAtMost(105f)
-                val finalWidth = objectHeight * aspect
+                val maxW = (pageWidthMm * 0.6f).coerceAtLeast(28f)
+                val maxH = (pageHeightMm * 0.5f).coerceAtLeast(28f)
+                var objectWidth = min(86f, 100f * aspect).coerceIn(28f.coerceAtMost(maxW), maxW)
+                var objectHeight = objectWidth / aspect
+                if (objectHeight > maxH) {
+                    objectHeight = maxH
+                    objectWidth = (objectHeight * aspect).coerceAtMost(pageWidthMm)
+                }
                 val existingCount = document.pages.getOrNull(targetPage)?.objects?.size ?: 0
                 val cascade = (existingCount % 7) * 7f + index * 5f
                 document.addObject(
                     targetPage,
                     ImageObject(
                         assetPath = file.absolutePath, sourceWidth = width, sourceHeight = height,
-                        xMm = (12f + cascade).coerceAtMost(A4_WIDTH_MM - finalWidth - 5),
-                        yMm = (18f + cascade).coerceAtMost(A4_HEIGHT_MM - objectHeight - 5),
-                        widthMm = finalWidth, heightMm = objectHeight
+                        xMm = clampObjectOrigin(12f + cascade, pageWidthMm, objectWidth),
+                        yMm = clampObjectOrigin(18f + cascade, pageHeightMm, objectHeight),
+                        widthMm = objectWidth, heightMm = objectHeight
                     )
                 )
             }
@@ -371,10 +575,16 @@ private fun TonerPrintTheme(content: @Composable () -> Unit) {
     ), content = content)
 }
 
+private data class ActiveTextEdit(
+    val objectId: String,
+    val isNew: Boolean,
+    val initialSnapshot: DocumentSnapshot,
+)
+
 @Composable
 private fun EditorScreen(
     document: EditorDocument, selectedPage: Int, preview: Bitmap?, message: String?,
-    onOpenPdfDocument: () -> Unit, onImportPdfObjects: () -> Unit,
+    onImportFile: () -> Unit,
     onPickGallery: () -> Unit, onPickFiles: () -> Unit,
     onSelectPage: (Int) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
     onAddPage: () -> Unit, onDeletePage: () -> Unit, onClearMessage: () -> Unit,
@@ -385,26 +595,34 @@ private fun EditorScreen(
     duplexWorkflow: DuplexWorkflowUi?,
 ) {
     var showImageSource by remember { mutableStateOf(false) }
-    var showPdfImportOptions by remember { mutableStateOf(false) }
     var showPrintChoices by remember { mutableStateOf(false) }
     var showDuplexSetup by remember { mutableStateOf(false) }
     var duplexBinding by remember { mutableStateOf(DuplexBinding.LongEdge) }
     var selectMode by remember { mutableStateOf(false) }
-    var regionMode by remember { mutableStateOf(false) }
+    var drawMode by remember { mutableStateOf(false) }
+    var strokeTool by remember { mutableStateOf(StrokeTool.Pen) }
+    var penThicknessMm by remember { mutableFloatStateOf(1.0f) }
+    var highlighterThicknessMm by remember { mutableFloatStateOf(5.0f) }
+    val activeStrokePoints = remember { mutableStateListOf<StrokePoint>() }
+    var showPageNumberDialog by remember { mutableStateOf(false) }
+    var showHeaderFooterDialog by remember { mutableStateOf(false) }
+    var showWatermarkDialog by remember { mutableStateOf(false) }
     var adjustmentTarget by remember { mutableStateOf<ProcessingTarget?>(null) }
     var adjustmentImageId by remember { mutableStateOf<String?>(null) }
-    val selectedRegionIds = remember { mutableStateListOf<String>() }
-    val draftRegion = remember { mutableStateOf<ProcessingRegion?>(null) }
     val snapGuideState = remember { mutableStateOf<Float?>(null) }
     val snapGuideAngle by snapGuideState
     var showCropDialog by remember { mutableStateOf<ImageObject?>(null) }
-    var showTextDialog by remember { mutableStateOf<TextObject?>(null) }
+    var activeTextEdit by remember { mutableStateOf<ActiveTextEdit?>(null) }
     val selectedIds = remember { mutableStateListOf<String>() }
-    LaunchedEffect(selectedPage) { selectedIds.clear() }
+    LaunchedEffect(selectedPage) {
+        selectedIds.clear()
+        activeTextEdit = null
+        activeStrokePoints.clear()
+    }
     val page = document.pages.getOrNull(selectedPage) ?: PageModel()
     val chosen = page.objects.filter { it.id in selectedIds }
     val oneImage = chosen.singleOrNull() as? ImageObject
-    val selectedRegions = page.regions.filter { it.id in selectedRegionIds }
+    val oneHideArea = chosen.singleOrNull() as? HideAreaObject
     val backgroundProcessingKey = remember(page.pageProcessing, page.regions, page.regionProcessing) {
         Triple(page.pageProcessing, page.regions, page.regionProcessing)
     }
@@ -413,148 +631,489 @@ private fun EditorScreen(
             ProcessingPreviewRenderer.renderBackground(preview, page)
         } else null
     }
-    val adjustmentPreview by produceState<Bitmap?>(null, preview, page, adjustmentTarget) {
-        value = if (adjustmentTarget == null || adjustmentTarget == ProcessingTarget.Image) null else ProcessingPreviewRenderer.render(preview, page)
-    }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("TONERPRINT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.5.sp)
-                    Text(document.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-                IconButton(onClick = { if (document.canUndo) { document.undo(); selectedIds.clear() } }, enabled = document.canUndo) { Icon(Icons.Default.Undo, "Undo") }
-                IconButton(onClick = { if (document.canRedo) { document.redo(); selectedIds.clear() } }, enabled = document.canRedo) { Icon(Icons.Default.Redo, "Redo") }
-                IconButton(onClick = { showPdfImportOptions = true }) { Icon(Icons.Default.FolderOpen, "PDF options") }
-                IconButton(onClick = { showPrintChoices = true }, enabled = duplexWorkflow == null) { Icon(Icons.Default.Print, "Print") }
-            }
-
-            BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
-                contentAlignment = Alignment.Center
+    Box(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
+                    .padding(horizontal = 14.dp),
             ) {
-                val fittedPage = fitA4PageToWorkspace(maxWidth.value, maxHeight.value, page.widthMm, page.heightMm)
-                val pageWidth = fittedPage.widthDp
-                val pageHeight = fittedPage.heightDp
-                val scaleDpPerMm = fittedPage.dpPerMm
-                Box(
-                    Modifier.width(pageWidth.dp).height(pageHeight.dp).background(Color.White),
-                    contentAlignment = Alignment.TopStart
+                Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("TONERPRINT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.5.sp)
+                        Text(document.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    IconButton(onClick = {
+                        if (document.canUndo) {
+                            document.undo()
+                            selectedIds.clear()
+                            onSelectPage(selectedPage)
+                        }
+                    }, enabled = document.canUndo && activeTextEdit == null) { Icon(Icons.AutoMirrored.Filled.Undo, "Undo") }
+                    IconButton(onClick = {
+                        if (document.canRedo) {
+                            document.redo()
+                            selectedIds.clear()
+                            onSelectPage(selectedPage)
+                        }
+                    }, enabled = document.canRedo && activeTextEdit == null) { Icon(Icons.AutoMirrored.Filled.Redo, "Redo") }
+                    IconButton(onClick = { drawMode = false; onImportFile() }, enabled = activeTextEdit == null) {
+                        Icon(Icons.Default.FolderOpen, "Import file")
+                    }
+                    IconButton(
+                        onClick = {
+                            drawMode = false
+                            if (document.pages.size <= 1) onPrintSingle() else showPrintChoices = true
+                        },
+                        enabled = duplexWorkflow == null && activeTextEdit == null,
+                    ) { Icon(Icons.Default.Print, "Print") }
+                }
+
+                BoxWithConstraints(
+                    Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF24272E)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    PageBackground(processedBackground, Modifier.fillMaxSize())
-                    page.objects.forEach { obj -> key(obj.id) {
-                        EditableObjectItem(obj = obj, page = page, selected = obj.id in selectedIds, scaleDpPerMm = scaleDpPerMm)
-                    } }
-                    Canvas(Modifier.fillMaxSize()) {
-                        if (adjustmentTarget == ProcessingTarget.FullPage) {
-                            drawRect(Color(0x105A90FF), Offset.Zero, size)
-                            drawRect(Color(0xFF5A90FF), Offset.Zero, size, style = Stroke(2.dp.toPx()))
+                    if (maxWidth.value > 1f && maxHeight.value > 1f) {
+                        val fittedPage = fitA4PageToWorkspace(maxWidth.value, maxHeight.value, page.widthMm, page.heightMm)
+                        val pageWidth = fittedPage.widthDp
+                        val pageHeight = fittedPage.heightDp
+                        val scaleDpPerMm = fittedPage.dpPerMm
+                        val activeStrokeThickness = if (strokeTool == StrokeTool.Pen) penThicknessMm else highlighterThicknessMm
+                        Box(
+                            Modifier.width(pageWidth.dp).height(pageHeight.dp).clipToBounds().background(Color.White),
+                            contentAlignment = Alignment.TopStart
+                        ) {
+                            PageBackground(processedBackground, Modifier.fillMaxSize())
+                            page.objects.forEach { obj -> key(obj.id) {
+                                EditableObjectItem(
+                                    obj = obj,
+                                    page = page,
+                                    preview = preview,
+                                    selected = !drawMode && obj.id in selectedIds,
+                                    scaleDpPerMm = scaleDpPerMm,
+                                )
+                            } }
+                            if (page.strokes.isNotEmpty() || activeStrokePoints.isNotEmpty()) {
+                                DrawStrokesCanvas(
+                                    strokes = page.strokes,
+                                    activeTool = strokeTool,
+                                    activeThicknessMm = activeStrokeThickness,
+                                    activePoints = activeStrokePoints,
+                                    pageWidthMm = page.widthMm,
+                                    pageHeightMm = page.heightMm,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            PageOverlaysLayer(
+                                page = page,
+                                pageNumber1Based = selectedPage + 1,
+                                pageNumberConfig = document.pageNumberConfig,
+                                scaleDpPerMm = scaleDpPerMm,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (page.regions.isNotEmpty()) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f)
+                                    val pxPerMm = scaleDpPerMm.dp.toPx()
+                                    page.regions.forEach { region ->
+                                        val at = Offset(region.leftMm * pxPerMm, region.topMm * pxPerMm)
+                                        val size = androidx.compose.ui.geometry.Size(
+                                            (region.rightMm - region.leftMm) * pxPerMm,
+                                            (region.bottomMm - region.topMm) * pxPerMm,
+                                        )
+                                        drawRect(Color(0x77FFB74D), at, size, style = Stroke(1.2.dp.toPx(), pathEffect = dash))
+                                    }
+                                }
+                            }
                         }
-                        fun rect(left: Float, top: Float, right: Float, bottom: Float) = androidx.compose.ui.geometry.Offset(left * scaleDpPerMm.dp.toPx(), top * scaleDpPerMm.dp.toPx()) to androidx.compose.ui.geometry.Size((right - left) * scaleDpPerMm.dp.toPx(), (bottom - top) * scaleDpPerMm.dp.toPx())
-                        page.regions.forEach { region ->
-                            val color = if (region.id in selectedRegionIds) Color(0xFF39D4CB) else Color(0xFFFFC857)
-                            val (at, size) = rect(region.leftMm, region.topMm, region.rightMm, region.bottomMm)
-                            drawRect(color, at, size, style = Stroke(if (region.id in selectedRegionIds) 2.dp.toPx() else 1.dp.toPx()))
-                            if (region.id in selectedRegionIds) listOf(at, at + Offset(size.width, 0f), at + Offset(0f, size.height), at + Offset(size.width, size.height)).forEach { drawCircle(Color.White, 5.dp.toPx(), it) }
+                        if (drawMode) {
+                            val latestTool by rememberUpdatedState(strokeTool)
+                            val latestThickness by rememberUpdatedState(activeStrokeThickness)
+                            Box(
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .width(pageWidth.dp)
+                                    .height(pageHeight.dp)
+                                    .pointerInput(page.widthMm, page.heightMm, selectedPage, drawMode) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            down.consume()
+                                            fun toMm(pos: Offset): StrokePoint = StrokePoint(
+                                                xMm = (pos.x / size.width.coerceAtLeast(1) * page.widthMm).coerceIn(0f, page.widthMm),
+                                                yMm = (pos.y / size.height.coerceAtLeast(1) * page.heightMm).coerceIn(0f, page.heightMm),
+                                            )
+                                            activeStrokePoints.clear()
+                                            activeStrokePoints.add(toMm(down.position))
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes.firstOrNull { it.id == down.id }
+                                                if (change != null && change.pressed) {
+                                                    val nextPt = toMm(change.position)
+                                                    val lastPt = activeStrokePoints.lastOrNull()
+                                                    val dist = if (lastPt == null) 1f else hypot(
+                                                        (nextPt.xMm - lastPt.xMm).toDouble(),
+                                                        (nextPt.yMm - lastPt.yMm).toDouble(),
+                                                    ).toFloat()
+                                                    if (dist >= 0.35f) {
+                                                        activeStrokePoints.add(nextPt)
+                                                    }
+                                                    change.consume()
+                                                }
+                                                if (event.changes.none { it.pressed }) break
+                                            }
+                                            if (activeStrokePoints.isNotEmpty()) {
+                                                val before = document.snapshot()
+                                                val colorArgb = if (latestTool == StrokeTool.Highlighter) 0xFFD97706L else 0xFF15171AL
+                                                val stroke = DrawStroke(
+                                                    tool = latestTool,
+                                                    thicknessMm = latestThickness,
+                                                    points = activeStrokePoints.toList(),
+                                                    colorArgb = colorArgb,
+                                                )
+                                                document.updatePage(selectedPage) { it.copy(strokes = it.strokes + stroke) }
+                                                document.record(before)
+                                            }
+                                            activeStrokePoints.clear()
+                                        }
+                                    },
+                            )
+                            Surface(
+                                Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                                color = Color(0xDD172030),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text(
+                                    text = if (strokeTool == StrokeTool.Pen) "Drawing · Pen" else "Drawing · Highlighter",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        } else {
+                            Box(
+                                Modifier.matchParentSize().editorPointerInput(
+                                    document = document,
+                                    pageIndex = selectedPage,
+                                    selectMode = selectMode,
+                                    allowSelectionChange = activeTextEdit == null,
+                                    recordHistory = activeTextEdit == null,
+                                    selectedIds = selectedIds,
+                                    snapGuideState = snapGuideState,
+                                    pageWidthDp = pageWidth,
+                                    pageHeightDp = pageHeight,
+                                    pageWidthMm = page.widthMm,
+                                    pageHeightMm = page.heightMm,
+                                )
+                            )
                         }
-                        draftRegion.value?.let { draft ->
-                            val at = Offset(draft.leftMm * scaleDpPerMm.dp.toPx(), draft.topMm * scaleDpPerMm.dp.toPx())
-                            val size = androidx.compose.ui.geometry.Size((draft.rightMm - draft.leftMm) * scaleDpPerMm.dp.toPx(), (draft.bottomMm - draft.topMm) * scaleDpPerMm.dp.toPx())
-                            drawRect(Color(0xFF39D4CB), at, size, style = Stroke(2.dp.toPx()))
+                        if (snapGuideAngle != null) {
+                            Canvas(Modifier.align(Alignment.Center).width(pageWidth.dp).height(pageHeight.dp)) {
+                                val angle = normalizeDegrees(snapGuideAngle!!)
+                                val vertical = angle == 0f || angle == 180f
+                                if (vertical) drawLine(Color(0xFF18A7A1), Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 2.dp.toPx())
+                                else drawLine(Color(0xFF18A7A1), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), 2.dp.toPx())
+                            }
+                            Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), color = Color(0xDD172B2B), shape = RoundedCornerShape(12.dp)) {
+                                Text("Aligned · ${normalizeDegrees(snapGuideAngle!!).toInt()}°", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
-                Box(
-                    Modifier.matchParentSize().editorPointerInput(
-                        document = document, pageIndex = selectedPage, selectMode = selectMode,
-                        regionMode = regionMode,
-                        selectedRegionIds = selectedRegionIds, draftRegion = draftRegion,
-                        selectedIds = selectedIds,
-                        snapGuideState = snapGuideState, pageWidthDp = pageWidth, pageHeightDp = pageHeight,
-                        pageWidthMm = page.widthMm, pageHeightMm = page.heightMm
+
+                val currentTextEdit = activeTextEdit
+                if (currentTextEdit != null) {
+                    val liveText = page.objects.firstOrNull { it.id == currentTextEdit.objectId } as? TextObject
+                    if (liveText == null) {
+                        LaunchedEffect(currentTextEdit.objectId) { activeTextEdit = null }
+                    } else {
+                        CompactTextEditorBar(
+                            text = liveText,
+                            onChange = { updated ->
+                                document.updateObject(selectedPage, liveText.id) { updated }
+                            },
+                            onCancel = {
+                                document.restoreSnapshot(currentTextEdit.initialSnapshot)
+                                selectedIds.clear()
+                                if (!currentTextEdit.isNew) selectedIds.add(currentTextEdit.objectId)
+                                activeTextEdit = null
+                            },
+                            onDone = {
+                                if (currentTextEdit.isNew && liveText.text.isBlank()) {
+                                    document.restoreSnapshot(currentTextEdit.initialSnapshot)
+                                    selectedIds.clear()
+                                } else if (document.snapshot() != currentTextEdit.initialSnapshot) {
+                                    document.record(currentTextEdit.initialSnapshot)
+                                }
+                                activeTextEdit = null
+                            },
+                        )
+                    }
+                } else if (drawMode) {
+                    DrawToolbar(
+                        selectedTool = strokeTool,
+                        selectedThicknessMm = if (strokeTool == StrokeTool.Pen) penThicknessMm else highlighterThicknessMm,
+                        hasStrokes = page.strokes.isNotEmpty(),
+                        canUndo = document.canUndo,
+                        onSelectTool = { strokeTool = it },
+                        onSelectThickness = { nextMm ->
+                            if (strokeTool == StrokeTool.Pen) penThicknessMm = nextMm else highlighterThicknessMm = nextMm
+                        },
+                        onUndo = {
+                            if (document.canUndo) {
+                                document.undo()
+                                onSelectPage(selectedPage)
+                            }
+                        },
+                        onClearAll = {
+                            if (page.strokes.isNotEmpty()) {
+                                val before = document.snapshot()
+                                document.updatePage(selectedPage) { it.copy(strokes = emptyList()) }
+                                document.record(before)
+                            }
+                        },
+                        onDone = { drawMode = false },
                     )
-                )
-                if (snapGuideAngle != null) {
-                    Canvas(Modifier.align(Alignment.Center).width(pageWidth.dp).height(pageHeight.dp)) {
-                        val angle = normalizeDegrees(snapGuideAngle!!)
-                        val vertical = angle == 0f || angle == 180f
-                        if (vertical) drawLine(Color(0xFF18A7A1), Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 2.dp.toPx())
-                        else drawLine(Color(0xFF18A7A1), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), 2.dp.toPx())
-                    }
-                    Surface(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), color = Color(0xDD172B2B), shape = RoundedCornerShape(12.dp)) {
-                        Text("Aligned · ${normalizeDegrees(snapGuideAngle!!).toInt()}°", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-
-            LazyRow(Modifier.fillMaxWidth().height(42.dp).padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                itemsIndexed(document.pages) { index, _ ->
-                    Surface(color = if (selectedPage == index) MaterialTheme.colorScheme.primary.copy(alpha = .26f) else MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(6.dp), modifier = Modifier.widthIn(min = 38.dp).fillMaxHeight().clickable { onSelectPage(index); selectedIds.clear() }) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                            Text("${index + 1}", style = MaterialTheme.typography.labelLarge,
-                                color = if (selectedPage == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                } else {
+                    LazyRow(Modifier.fillMaxWidth().height(42.dp).padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        itemsIndexed(document.pages) { index, _ ->
+                            Surface(color = if (selectedPage == index) MaterialTheme.colorScheme.primary.copy(alpha = .26f) else MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(6.dp), modifier = Modifier.widthIn(min = 38.dp).fillMaxHeight().clickable { onSelectPage(index); selectedIds.clear() }) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                    Text("${index + 1}", style = MaterialTheme.typography.labelLarge,
+                                        color = if (selectedPage == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            Box(Modifier.fillMaxWidth().height(54.dp), contentAlignment = Alignment.CenterStart) {
-            if (selectedIds.isNotEmpty()) ObjectToolbar(
-                image = oneImage, selectedCount = selectedIds.size,
-                canEditText = chosen.singleOrNull() is TextObject,
-                onAdjust = { oneImage?.let { adjustmentImageId = it.id; adjustmentTarget = ProcessingTarget.Image } },
-                onCrop = { oneImage?.let { showCropDialog = it } },
-                onRotate = { EditorCommands.rotate(document, selectedPage, selectedIds) },
-                onDuplicate = { val copies = EditorCommands.duplicate(document, selectedPage, selectedIds, page.widthMm, page.heightMm); if (copies.isNotEmpty()) { selectedIds.clear(); selectedIds.addAll(copies) } },
-                onDelete = { EditorCommands.delete(document, selectedPage, selectedIds); selectedIds.clear() },
-                onFront = { EditorCommands.reorder(document, selectedPage, selectedIds, front = true) },
-                onBack = { EditorCommands.reorder(document, selectedPage, selectedIds, front = false) },
-                onAlign = { EditorCommands.alignLeft(document, selectedPage, selectedIds) },
-                onEditText = { (chosen.singleOrNull() as? TextObject)?.let { showTextDialog = it } },
-                onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f, page.widthMm, page.heightMm) },
-                onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f, page.widthMm, page.heightMm) }
-            )
-            else if (selectedRegions.isNotEmpty()) LazyRow(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                item { SmallTool("Adjust ${selectedRegions.size} regions", Icons.Default.Tune, { adjustmentTarget = ProcessingTarget.Regions; adjustmentImageId = null }) }
-                item { SmallTool("Delete regions", Icons.Default.DeleteOutline, { EditorCommands.deleteRegions(document, selectedPage, selectedRegionIds.toList()); selectedRegionIds.clear() }) }
-                item { SmallTool("Clear all", Icons.Default.ClearAll, { val before = document.snapshot(); document.updatePage(selectedPage) { it.copy(regions = emptyList(), regionProcessing = emptyMap()) }; document.record(before); selectedRegionIds.clear() }) }
-            }
-            }
+                    Box(Modifier.fillMaxWidth().height(54.dp), contentAlignment = Alignment.CenterStart) {
+                        if (selectedIds.isNotEmpty()) ObjectToolbar(
+                            image = oneImage,
+                            hideArea = oneHideArea,
+                            selectedCount = selectedIds.size,
+                            canEditText = chosen.singleOrNull() is TextObject,
+                            onAdjust = { oneImage?.let { adjustmentImageId = it.id; adjustmentTarget = ProcessingTarget.Image } },
+                            onCrop = { oneImage?.let { showCropDialog = it } },
+                            onHideStyleChange = { nextStyle ->
+                                oneHideArea?.let { target ->
+                                    val before = document.snapshot()
+                                    document.updateObject(selectedPage, target.id) { (it as HideAreaObject).copy(style = nextStyle) }
+                                    document.record(before)
+                                }
+                            },
+                            onRotate = { EditorCommands.rotate(document, selectedPage, selectedIds) },
+                            onDuplicate = { val copies = EditorCommands.duplicate(document, selectedPage, selectedIds, page.widthMm, page.heightMm); if (copies.isNotEmpty()) { selectedIds.clear(); selectedIds.addAll(copies) } },
+                            onDelete = { EditorCommands.delete(document, selectedPage, selectedIds); selectedIds.clear() },
+                            onFront = { EditorCommands.reorder(document, selectedPage, selectedIds, front = true) },
+                            onBack = { EditorCommands.reorder(document, selectedPage, selectedIds, front = false) },
+                            onAlign = { EditorCommands.alignLeft(document, selectedPage, selectedIds) },
+                            onEditText = {
+                                (chosen.singleOrNull() as? TextObject)?.let { textObj ->
+                                    activeTextEdit = ActiveTextEdit(
+                                        objectId = textObj.id,
+                                        isNew = false,
+                                        initialSnapshot = document.snapshot(),
+                                    )
+                                }
+                            },
+                            onGroupEnlarge = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, 1.1f, page.widthMm, page.heightMm) },
+                            onGroupShrink = { EditorCommands.scaleGroup(document, selectedPage, selectedIds, .9f, page.widthMm, page.heightMm) },
+                            onFitPage = {
+                                chosen.singleOrNull()?.let { target ->
+                                    EditorCommands.fitToPage(document, selectedPage, target.id, page.widthMm, page.heightMm)
+                                }
+                            },
+                        )
+                    }
 
-            LazyRow(Modifier.fillMaxWidth().height(56.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                item { ActionButton("Image", Icons.Default.AddPhotoAlternate, { showImageSource = true }) }
-                item { ActionButton("Add text", Icons.Default.TextFields, {
-                    val obj = TextObject(text = "Tap to edit", xMm = 30f, yMm = 35f)
-                    document.addObject(selectedPage, obj)
-                    selectedIds.clear(); selectedIds.add(obj.id)
-                    showTextDialog = obj
-                }) }
-                item { ActionButton("Crop", Icons.Default.Crop, { oneImage?.let { showCropDialog = it } }, enabled = oneImage != null) }
-                item { ActionButton(if (regionMode) "Region on" else "Regions", Icons.Default.CropFree, { regionMode = !regionMode; selectMode = false; if (!regionMode) selectedRegionIds.clear() }) }
-                item { ActionButton("Toner", Icons.Default.InvertColors, { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null; regionMode = false }) }
-                item { ActionButton("Add page", Icons.Default.NoteAdd, onAddPage) }
-                item { ActionButton("Delete page", Icons.Default.DeleteOutline, onDeletePage, enabled = document.pages.size > 1) }
-            }
-            if (message != null) {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        IconButton(onClick = onClearMessage, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(18.dp)) }
+                    LazyRow(Modifier.fillMaxWidth().height(56.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        item { ActionButton("Image", Icons.Default.AddPhotoAlternate, { showImageSource = true }) }
+                        item {
+                            ActionButton("Add text", Icons.Default.TextFields, {
+                                val before = document.snapshot()
+                                val boxW = min(75f, page.widthMm)
+                                val boxH = min(28f, page.heightMm)
+                                val obj = TextObject(
+                                    text = "",
+                                    xMm = clampObjectOrigin(30f, page.widthMm, boxW),
+                                    yMm = clampObjectOrigin(35f, page.heightMm, boxH),
+                                    widthMm = boxW,
+                                    heightMm = boxH,
+                                )
+                                document.updatePage(selectedPage) { it.copy(objects = it.objects + obj) }
+                                selectedIds.clear()
+                                selectedIds.add(obj.id)
+                                activeTextEdit = ActiveTextEdit(
+                                    objectId = obj.id,
+                                    isNew = true,
+                                    initialSnapshot = before,
+                                )
+                            })
+                        }
+                        item {
+                            ActionButton("Draw", Icons.Default.Draw, {
+                                selectedIds.clear()
+                                drawMode = true
+                            })
+                        }
+                        item {
+                            ActionButton("Hide area", Icons.Default.VisibilityOff, {
+                                val blockW = min(70f, page.widthMm)
+                                val blockH = min(22f, page.heightMm)
+                                val obj = HideAreaObject(
+                                    xMm = clampObjectOrigin(35f, page.widthMm, blockW),
+                                    yMm = clampObjectOrigin(48f, page.heightMm, blockH),
+                                    widthMm = blockW,
+                                    heightMm = blockH,
+                                    style = HideAreaStyle.White,
+                                )
+                                document.addObject(selectedPage, obj)
+                                selectedIds.clear()
+                                selectedIds.add(obj.id)
+                            })
+                        }
+                        item { ActionButton("Crop", Icons.Default.Crop, { oneImage?.let { showCropDialog = it } }, enabled = oneImage != null) }
+                        item { ActionButton(if (selectMode) "Multi on" else "Multi", Icons.Default.SelectAll, { selectMode = !selectMode }) }
+                        item { ActionButton("Toner", Icons.Default.InvertColors, { adjustmentTarget = ProcessingTarget.FullPage; adjustmentImageId = null }) }
+                        item { ActionButton("Page no.", Icons.Default.FormatListNumbered, { showPageNumberDialog = true }) }
+                        item { ActionButton("Header / Footer", Icons.Default.VerticalSplit, { showHeaderFooterDialog = true }) }
+                        item { ActionButton("Watermark", Icons.AutoMirrored.Filled.BrandingWatermark, { showWatermarkDialog = true }) }
+                        item { ActionButton("Add page", Icons.AutoMirrored.Filled.NoteAdd, onAddPage) }
+                        item { ActionButton("Delete page", Icons.Default.DeleteOutline, onDeletePage, enabled = document.pages.size > 1) }
+                    }
+                    if (message != null) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                IconButton(onClick = onClearMessage, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(18.dp)) }
+                            }
+                        }
                     }
                 }
             }
         }
+
+        showCropDialog?.let { image ->
+            CropEditorOverlay(
+                image = image,
+                onCancel = { showCropDialog = null },
+                onApply = { crop ->
+                    val before = document.snapshot()
+                    document.updateObject(selectedPage, image.id) { EditorCommands.cropImage(it as ImageObject, crop, page.widthMm, page.heightMm) }
+                    document.record(before)
+                    showCropDialog = null
+                },
+            )
+        }
+
+        adjustmentTarget?.let { target ->
+            val image = if (target == ProcessingTarget.Image) page.objects.firstOrNull { it.id == adjustmentImageId } as? ImageObject else null
+            TonerStudioOverlay(
+                target = target,
+                page = page,
+                pagePreviewBitmap = preview,
+                selectedImage = image,
+                pageNumber1Based = selectedPage + 1,
+                pageNumberConfig = document.pageNumberConfig,
+                onDismiss = { adjustmentTarget = null },
+                onApplyImage = { params, opacity ->
+                    if (image != null) {
+                        val before = document.snapshot()
+                        document.updateObject(selectedPage, image.id) {
+                            (it as ImageObject).copy(
+                                processing = params,
+                                opacityPercent = opacity,
+                            )
+                        }
+                        if (before != document.snapshot()) document.record(before)
+                    }
+                    adjustmentTarget = null
+                },
+                onApplyPage = { pageProcessing, regions, regionProcessing, applyAllPages ->
+                    val before = document.snapshot()
+                    if (applyAllPages && applyToAllPagesAllowed(ProcessingTarget.FullPage)) {
+                        document.pages.indices.forEach { index ->
+                            document.updatePage(index) { model ->
+                                if (index == selectedPage) {
+                                    model.copy(
+                                        pageProcessing = pageProcessing,
+                                        regions = regions,
+                                        regionProcessing = regionProcessing,
+                                    )
+                                } else {
+                                    model.copy(pageProcessing = pageProcessing)
+                                }
+                            }
+                        }
+                    } else {
+                        document.updatePage(selectedPage) { model ->
+                            model.copy(
+                                pageProcessing = pageProcessing,
+                                regions = regions,
+                                regionProcessing = regionProcessing,
+                            )
+                        }
+                    }
+                    if (before != document.snapshot()) document.record(before)
+                    adjustmentTarget = null
+                },
+            )
+        }
     }
 
-    if (showPdfImportOptions) AlertDialog(
-        onDismissRequest = { showPdfImportOptions = false },
-        title = { Text("Choose PDF action") },
-        text = { Text("Open every PDF page as a fixed document background, or import every page as an editable object on its own A4 page.") },
-        confirmButton = { TextButton(onClick = { showPdfImportOptions = false; onOpenPdfDocument() }) { Text("Open PDF as document") } },
-        dismissButton = { TextButton(onClick = { showPdfImportOptions = false; onImportPdfObjects() }) { Text("Import all pages as objects") } }
-    )
+    if (showPageNumberDialog) {
+        PageNumberDialog(
+            current = document.pageNumberConfig,
+            onDismiss = { showPageNumberDialog = false },
+            onApply = { nextConfig ->
+                document.updatePageNumbers(nextConfig)
+                showPageNumberDialog = false
+            },
+        )
+    }
+
+    if (showHeaderFooterDialog) {
+        HeaderFooterDialog(
+            initialHeader = page.headerText,
+            initialFooter = page.footerText,
+            onDismiss = { showHeaderFooterDialog = false },
+            onApply = { header, footer, applyAll ->
+                val before = document.snapshot()
+                if (applyAll) {
+                    document.pages.indices.forEach { idx ->
+                        document.updatePage(idx) { it.copy(headerText = header, footerText = footer) }
+                    }
+                } else {
+                    document.updatePage(selectedPage) { it.copy(headerText = header, footerText = footer) }
+                }
+                if (before != document.snapshot()) document.record(before)
+                showHeaderFooterDialog = false
+            },
+        )
+    }
+
+    if (showWatermarkDialog) {
+        WatermarkDialog(
+            initial = page.watermark,
+            onDismiss = { showWatermarkDialog = false },
+            onApply = { watermarkConfig, applyAll ->
+                val before = document.snapshot()
+                if (applyAll) {
+                    document.pages.indices.forEach { idx ->
+                        document.updatePage(idx) { it.copy(watermark = watermarkConfig) }
+                    }
+                } else {
+                    document.updatePage(selectedPage) { it.copy(watermark = watermarkConfig) }
+                }
+                if (before != document.snapshot()) document.record(before)
+                showWatermarkDialog = false
+            },
+        )
+    }
+
     if (showImageSource) AlertDialog(
         onDismissRequest = { showImageSource = false },
         title = { Text("Add images") },
@@ -562,68 +1121,6 @@ private fun EditorScreen(
         confirmButton = { TextButton(onClick = { showImageSource = false; onPickGallery() }) { Text("Photo picker") } },
         dismissButton = { TextButton(onClick = { showImageSource = false; onPickFiles() }) { Text("Browse files") } }
     )
-    showCropDialog?.let { image ->
-        CropEditorDialog(image, onCancel = { showCropDialog = null }, onApply = { crop ->
-            val before = document.snapshot()
-            document.updateObject(selectedPage, image.id) { EditorCommands.cropImage(it as ImageObject, crop, page.widthMm, page.heightMm) }
-            document.record(before)
-            showCropDialog = null
-        })
-    }
-    adjustmentTarget?.let { target ->
-        val image = if (target == ProcessingTarget.Image) page.objects.firstOrNull { it.id == adjustmentImageId } as? ImageObject else null
-        val targetLabel = when (target) {
-            ProcessingTarget.Image -> "Selected image"
-            ProcessingTarget.Regions -> "${selectedRegionIds.size} selected regions"
-            ProcessingTarget.FullPage -> "Full page"
-        }
-        val initialParameters = when (target) {
-            ProcessingTarget.Image -> image?.processing ?: ProcessingParameters()
-            ProcessingTarget.Regions -> selectedRegionIds.firstNotNullOfOrNull { page.regionProcessing[it] } ?: ProcessingParameters()
-            ProcessingTarget.FullPage -> page.pageProcessing ?: ProcessingParameters()
-        }
-        ProcessingPanelDialog(
-            targetLabel = targetLabel, preview = if (target == ProcessingTarget.Image) null else adjustmentPreview,
-            imageAssetPath = image?.assetPath, imagePdfPageIndex = image?.sourcePdfPageIndex,
-            initial = initialParameters, initialOpacity = image?.opacityPercent ?: 100,
-            regions = if (target == ProcessingTarget.Regions) selectedRegions.map { it.normalized(page.widthMm, page.heightMm) } else emptyList(),
-            allowApplyAllPages = applyToAllPagesAllowed(target),
-            onDismiss = { adjustmentTarget = null },
-            onApply = { params, opacity, applyAll, reset ->
-                val before = document.snapshot()
-                when (target) {
-                    ProcessingTarget.Image -> if (image != null) {
-                        document.updateObject(selectedPage, image.id) { (it as ImageObject).copy(
-                            processing = if (reset) ProcessingParameters() else params,
-                            opacityPercent = opacity,
-                        ) }
-                    }
-                    ProcessingTarget.Regions -> document.updatePage(selectedPage) { model ->
-                        val next = if (reset) model.regionProcessing - selectedRegionIds.toSet() else model.regionProcessing + selectedRegionIds.associateWith { params }
-                        model.copy(regionProcessing = next)
-                    }
-                    ProcessingTarget.FullPage -> {
-                        val targets = if (applyAll) document.pages.indices.toList() else listOf(selectedPage)
-                        targets.forEach { index ->
-                            document.updatePage(index) { model -> model.copy(
-                                pageProcessing = if (reset) null else params,
-                            ) }
-                        }
-                    }
-                }
-                if (before != document.snapshot()) document.record(before)
-                adjustmentTarget = null
-            }
-        )
-    }
-    showTextDialog?.let { text ->
-        TextEditorDialog(text, onCancel = { showTextDialog = null }, onApply = { updated ->
-            val before = document.snapshot()
-            document.updateObject(selectedPage, text.id) { updated }
-            document.record(before)
-            showTextDialog = null
-        })
-    }
 
     if (showPrintChoices) AlertDialog(
         onDismissRequest = { showPrintChoices = false },
@@ -707,13 +1204,29 @@ private fun DuplexSettingChoice(label: String, selected: Boolean, onSelect: () -
 }
 
 @Composable
-private fun EditableObjectItem(obj: EditableObject, page: PageModel, selected: Boolean, scaleDpPerMm: Float) {
+private fun EditableObjectItem(
+    obj: EditableObject,
+    page: PageModel,
+    preview: Bitmap?,
+    selected: Boolean,
+    scaleDpPerMm: Float,
+) {
     val width = (obj.widthMm * scaleDpPerMm).coerceAtLeast(8f)
     val height = (obj.heightMm * scaleDpPerMm).coerceAtLeast(8f)
     Box(
-        Modifier.offset(obj.xMm.times(scaleDpPerMm).dp, obj.yMm.times(scaleDpPerMm).dp)
-            .size(width.dp, height.dp)
-            .graphicsLayer { rotationZ = obj.rotationDegrees }
+        Modifier
+            .layout { measurable, _ ->
+                val widthPx = width.dp.roundToPx().coerceAtLeast(1)
+                val heightPx = height.dp.roundToPx().coerceAtLeast(1)
+                val placeable = measurable.measure(Constraints.fixed(widthPx, heightPx))
+                val xPx = (obj.xMm * scaleDpPerMm).dp.roundToPx()
+                val yPx = (obj.yMm * scaleDpPerMm).dp.roundToPx()
+                layout(0, 0) {
+                    placeable.placeWithLayer(xPx, yPx) {
+                        rotationZ = obj.rotationDegrees
+                    }
+                }
+            }
             .then(if (selected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)) else Modifier),
         contentAlignment = Alignment.Center
     ) {
@@ -734,21 +1247,114 @@ private fun EditableObjectItem(obj: EditableObject, page: PageModel, selected: B
                 }
                 if (bitmap != null) {
                     val crop = obj.crop.pixelBounds(obj.sourceWidth, obj.sourceHeight)
-                    val left = (crop.left.toFloat() * bitmap!!.width / obj.sourceWidth).roundToInt()
-                    val top = (crop.top.toFloat() * bitmap!!.height / obj.sourceHeight).roundToInt()
-                    val right = (crop.right.toFloat() * bitmap!!.width / obj.sourceWidth).roundToInt()
-                    val bottom = (crop.bottom.toFloat() * bitmap!!.height / obj.sourceHeight).roundToInt()
+                    val left = (crop.left.toFloat() * bitmap!!.width / obj.sourceWidth).roundToInt().coerceIn(0, bitmap!!.width - 1)
+                    val top = (crop.top.toFloat() * bitmap!!.height / obj.sourceHeight).roundToInt().coerceIn(0, bitmap!!.height - 1)
+                    val right = (crop.right.toFloat() * bitmap!!.width / obj.sourceWidth).roundToInt().coerceIn(left + 1, bitmap!!.width)
+                    val bottom = (crop.bottom.toFloat() * bitmap!!.height / obj.sourceHeight).roundToInt().coerceIn(top + 1, bitmap!!.height)
                     Canvas(Modifier.fillMaxSize()) {
-                        drawImage(bitmap!!.asImageBitmap(), srcOffset = IntOffset(left, top), srcSize = IntSize((right - left).coerceAtLeast(1), (bottom - top).coerceAtLeast(1)), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = obj.opacityPercent.coerceIn(0, 100) / 100f, filterQuality = FilterQuality.Medium)
+                        drawImage(
+                            bitmap!!.asImageBitmap(),
+                            srcOffset = IntOffset(left, top),
+                            srcSize = IntSize(right - left, bottom - top),
+                            dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1)),
+                            alpha = obj.opacityPercent.coerceIn(0, 100) / 100f,
+                            filterQuality = FilterQuality.Medium,
+                        )
                     }
                 } else Box(Modifier.fillMaxSize().background(Color.LightGray))
             }
-            is TextObject -> Text(
-                obj.text, Modifier.fillMaxSize().padding(2.dp),
-                style = TextStyle(color = Color(processTextColor(obj, page)), fontSize = obj.fontSizeSp.sp, textAlign = when (obj.alignment) { TextAlignment.Start -> TextAlign.Start; TextAlignment.Center -> TextAlign.Center; TextAlignment.End -> TextAlign.End })
-            )
+            is TextObject -> if (obj.text.isEmpty() && selected) {
+                Box(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Type below...",
+                        color = Color(0x8864748B),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                Text(
+                    obj.text,
+                    Modifier.fillMaxSize().padding(2.dp),
+                    style = TextStyle(
+                        color = Color(processTextColor(obj, page)),
+                        fontSize = obj.fontSizeSp.sp,
+                        textAlign = when (obj.alignment) {
+                            TextAlignment.Start -> TextAlign.Start
+                            TextAlignment.Center -> TextAlign.Center
+                            TextAlignment.End -> TextAlign.End
+                        },
+                    ),
+                )
+            }
+            is HideAreaObject -> when (obj.style) {
+                HideAreaStyle.White -> Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.White)
+                        .then(if (!selected) Modifier.border(0.6.dp, Color(0x4464748B)) else Modifier),
+                )
+                HideAreaStyle.Black -> Box(Modifier.fillMaxSize().background(Color(0xFF0A0A0A)))
+                HideAreaStyle.PixelBlur -> {
+                    val earlierObjects = remember(page.objects, obj.id) {
+                        page.objects.takeWhile { it.id != obj.id }
+                    }
+                    val pixelMosaic by produceState<Bitmap?>(
+                        initialValue = null,
+                        key1 = listOf(preview, earlierObjects, obj.xMm, obj.yMm, obj.widthMm, obj.heightMm, page.widthMm, page.heightMm),
+                    ) {
+                        value = withContext(Dispatchers.Default) {
+                            val underlying = ProcessingPreviewRenderer.render(
+                                base = preview,
+                                page = page.copy(objects = earlierObjects, strokes = emptyList(), headerText = "", footerText = ""),
+                                maxWidth = 420,
+                            )
+                            try {
+                                val sx = underlying.width / page.widthMm
+                                val sy = underlying.height / page.heightMm
+                                val left = (obj.xMm * sx).roundToInt().coerceIn(0, (underlying.width - 1).coerceAtLeast(0))
+                                val top = (obj.yMm * sy).roundToInt().coerceIn(0, (underlying.height - 1).coerceAtLeast(0))
+                                val right = ((obj.xMm + obj.widthMm) * sx).roundToInt().coerceIn(left + 1, underlying.width)
+                                val bottom = ((obj.yMm + obj.heightMm) * sy).roundToInt().coerceIn(top + 1, underlying.height)
+                                val cropped = Bitmap.createBitmap(underlying, left, top, right - left, bottom - top)
+                                val block = (4.2f * sx).roundToInt().coerceAtLeast(5)
+                                ImageProcessingEngine.pixelateBitmapRect(cropped, 0, 0, cropped.width, cropped.height, block)
+                                cropped
+                            } finally {
+                                if (!underlying.isRecycled) underlying.recycle()
+                            }
+                        }
+                    }
+                    if (pixelMosaic != null) {
+                        Image(
+                            bitmap = pixelMosaic!!.asImageBitmap(),
+                            contentDescription = "Pixel blurred area",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (!selected) Modifier.border(0.6.dp, Color(0x4464748B)) else Modifier),
+                            contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.None,
+                        )
+                    } else {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFD6DAE2))
+                                .then(if (!selected) Modifier.border(0.6.dp, Color(0x4464748B)) else Modifier),
+                        )
+                    }
+                }
+            }
         }
-        if (selected) Box(Modifier.align(Alignment.BottomEnd).offset(7.dp, 7.dp).size(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        if (selected) Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset((-3).dp, (-3).dp)
+                .size(16.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .border(1.5.dp, Color.White, CircleShape)
+        )
     }
 }
 
@@ -771,16 +1377,15 @@ private fun Modifier.editorPointerInput(
     document: EditorDocument,
     pageIndex: Int,
     selectMode: Boolean,
-    regionMode: Boolean,
-    selectedRegionIds: SnapshotStateList<String>,
-    draftRegion: MutableState<ProcessingRegion?>,
+    allowSelectionChange: Boolean,
+    recordHistory: Boolean,
     selectedIds: SnapshotStateList<String>,
     snapGuideState: MutableState<Float?>,
     pageWidthDp: Float,
     pageHeightDp: Float,
     pageWidthMm: Float,
     pageHeightMm: Float,
-): Modifier = pointerInput(document, pageIndex, selectMode, regionMode, pageWidthDp, pageHeightDp, pageWidthMm, pageHeightMm) {
+): Modifier = pointerInput(document, pageIndex, selectMode, allowSelectionChange, recordHistory, pageWidthDp, pageHeightDp, pageWidthMm, pageHeightMm) {
     val densityScale = density
     val pageScale = pageWidthDp / pageWidthMm
     awaitEachGesture {
@@ -793,55 +1398,20 @@ private fun Modifier.editorPointerInput(
         if (firstPagePoint.x !in 0f..pageWidthMm || firstPagePoint.y !in 0f..pageHeightMm) return@awaitEachGesture
 
         val startPage = document.pages.getOrNull(pageIndex) ?: return@awaitEachGesture
-        if (regionMode) {
-            val before = document.snapshot()
-            val radiusMm = 18f / (densityScale * pageScale * gestureZoom)
-            val hit = hitTestRegion(startPage.regions, selectedRegionIds.toSet(), firstPagePoint, radiusMm)
-            var lastPagePoint = firstPagePoint
-            var changed = false
-            while (true) {
-                val event = awaitPointerEvent()
-                val current = event.changes.firstOrNull { it.id == down.id }
-                if (current != null) lastPagePoint = viewport.screenToDocument(current.position)
-                if (hit != null && current != null && current.pressed) {
-                    val updated = resizeRegion(hit.region, hit.handle, lastPagePoint - firstPagePoint, pageWidthMm, pageHeightMm)
-                    document.updatePage(pageIndex) { model -> model.copy(regions = model.regions.map { if (it.id == hit.region.id) updated else it }) }
-                    changed = changed || (lastPagePoint - firstPagePoint).getDistance() > .02f
-                } else if (hit == null && current != null && current.pressed) {
-                    draftRegion.value = regionFromPoints(firstPagePoint, lastPagePoint, pageWidthMm, pageHeightMm)
-                    changed = changed || (lastPagePoint - firstPagePoint).getDistance() > .5f
-                }
-                event.changes.forEach { it.consume() }
-                if (event.changes.none { it.pressed }) break
-            }
-            draftRegion.value = null
-            if (hit == null && changed) {
-                val region = regionFromPoints(firstPagePoint, lastPagePoint, pageWidthMm, pageHeightMm)
-                document.updatePage(pageIndex) { it.copy(regions = it.regions + region) }
-                document.record(before)
-                selectedRegionIds.clear(); selectedRegionIds.add(region.id)
-            } else if (hit != null && changed) {
-                document.record(before)
-                if (hit.region.id !in selectedRegionIds) selectedRegionIds.add(hit.region.id)
-            } else if (hit != null && regionMode) {
-                if (hit.region.id in selectedRegionIds) selectedRegionIds.remove(hit.region.id) else selectedRegionIds.add(hit.region.id)
-            }
-            return@awaitEachGesture
-        }
         val selectedAtStart = selectedIds.toSet()
         val handleRadiusMm = 22f / (densityScale * pageScale * gestureZoom)
         val resizeHandleHit = hitTestResizeHandle(startPage.objects, selectedAtStart, firstPagePoint, handleRadiusMm)
-        val touched = resizeHandleHit ?: hitTestObject(startPage.objects, firstPagePoint)
+        val rawTouched = resizeHandleHit ?: hitTestObject(startPage.objects, firstPagePoint)
+        val touched = if (!allowSelectionChange && rawTouched?.id !in selectedAtStart) null else rawTouched
         val groupIds = when {
             touched == null -> emptySet()
             touched.id in selectedAtStart && selectedAtStart.size > 1 -> selectedAtStart
             else -> setOf(touched.id)
         }
-        val localTouch = touched?.let { objectLocalPositionMm(it, firstPagePoint) }
         val resizing = resizeHandleHit != null
         val before = document.snapshot()
         val resizeStart = if (resizing) touched else null
-        var resizeDeltaMm = 0f
+        var totalResizeDeltaMm = Offset.Zero
         var previousPoints: Map<Long, Offset> = mapOf(down.id.value to down.position)
         val rawRotations = startPage.objects.filter { it.id in groupIds }.associate { it.id to it.rotationDegrees }.toMutableMap()
         val rotationSnappers = groupIds.associateWith { RotationSnapper() }
@@ -877,20 +1447,15 @@ private fun Modifier.editorPointerInput(
                 if (touched == null) {
                     // The fitted A4 workspace is fixed; gestures on blank paper never pan or zoom it.
                 } else if (resizing && resizeStart != null) {
-                    val radians = Math.toRadians(resizeStart.rotationDegrees.toDouble())
-                    resizeDeltaMm += objectPanMm.x * cos(radians).toFloat() + objectPanMm.y * sin(radians).toFloat()
-                    val aspect = (resizeStart.widthMm / resizeStart.heightMm).coerceAtLeast(.01f)
-                    var width = (resizeStart.widthMm + resizeDeltaMm).coerceIn(12f, pageWidthMm)
-                    var height = width / aspect
-                    if (height > pageHeightMm) { height = pageHeightMm; width = height * aspect }
-                    document.updateObject(pageIndex, resizeStart.id) {
-                        it.withBounds(
-                            x = clampRotatedObjectOrigin(resizeStart.xMm, pageWidthMm, width, height, resizeStart.rotationDegrees, horizontal = true),
-                            y = clampRotatedObjectOrigin(resizeStart.yMm, pageHeightMm, width, height, resizeStart.rotationDegrees, horizontal = false),
-                            width = width, height = height,
-                        )
-                    }
-                    changed = changed || abs(resizeDeltaMm) > .01f
+                    totalResizeDeltaMm += objectPanMm
+                    val updated = resizeEditableObjectWithHandle(
+                        resizeStart = resizeStart,
+                        totalDeltaMm = totalResizeDeltaMm,
+                        pageWidthMm = pageWidthMm,
+                        pageHeightMm = pageHeightMm,
+                    )
+                    document.updateObject(pageIndex, resizeStart.id) { updated }
+                    changed = changed || totalResizeDeltaMm.getDistance() > .01f
                 } else {
                     val currentObjects = document.pages.getOrNull(pageIndex)?.objects.orEmpty()
                     val group = currentObjects.filter { it.id in groupIds }
@@ -903,7 +1468,7 @@ private fun Modifier.editorPointerInput(
                             val offsetY = (member.yMm + member.heightMm / 2f - centerY) * zoomFactor
                             val rotatedX = offsetX * cos(rotationRadians).toFloat() - offsetY * sin(rotationRadians).toFloat()
                             val rotatedY = offsetX * sin(rotationRadians).toFloat() + offsetY * cos(rotationRadians).toFloat()
-                            val widthScale = minOf(zoomFactor, pageWidthMm / member.widthMm, pageHeightMm / member.heightMm)
+                            val widthScale = computePinchObjectScale(member, zoomFactor, pageWidthMm, pageHeightMm)
                             val width = (member.widthMm * widthScale).coerceAtLeast(8f)
                             val height = (member.heightMm * widthScale).coerceAtLeast(8f)
                             val raw = (rawRotations[member.id] ?: member.rotationDegrees) + rotationChange
@@ -913,8 +1478,8 @@ private fun Modifier.editorPointerInput(
                             if (snapper.snappedAngle != null && snappedAngle == null) snappedAngle = snapper.snappedAngle
                             document.updateObject(pageIndex, member.id) {
                                 it.withBounds(
-                                     x = clampRotatedObjectOrigin(centerX + objectPanMm.x + rotatedX - width / 2f, pageWidthMm, width, height, rotation, horizontal = true),
-                                     y = clampRotatedObjectOrigin(centerY + objectPanMm.y + rotatedY - height / 2f, pageHeightMm, width, height, rotation, horizontal = false),
+                                    x = clampRotatedObjectOrigin(centerX + objectPanMm.x + rotatedX - width / 2f, pageWidthMm, width, height, rotation, horizontal = true),
+                                    y = clampRotatedObjectOrigin(centerY + objectPanMm.y + rotatedY - height / 2f, pageHeightMm, width, height, rotation, horizontal = false),
                                     width = width, height = height, rotation = rotation,
                                 )
                             }
@@ -928,17 +1493,19 @@ private fun Modifier.editorPointerInput(
             event.changes.forEach { it.consume() }
         }
 
-        if (changed) {
+        if (changed && recordHistory) {
             document.record(before)
-            if (touched != null && !selectMode) { selectedIds.clear(); selectedIds.add(touched.id) }
-        } else if (touched != null) {
-            if (selectMode) {
-                if (touched.id in selectedIds) selectedIds.remove(touched.id) else selectedIds.add(touched.id)
-            } else {
-                selectedIds.clear(); selectedIds.add(touched.id)
+            if (touched != null && !selectMode && allowSelectionChange) { selectedIds.clear(); selectedIds.add(touched.id) }
+        } else if (allowSelectionChange) {
+            if (touched != null) {
+                if (selectMode) {
+                    if (touched.id in selectedIds) selectedIds.remove(touched.id) else selectedIds.add(touched.id)
+                } else {
+                    selectedIds.clear(); selectedIds.add(touched.id)
+                }
+            } else if (!selectMode) {
+                selectedIds.clear()
             }
-        } else if (!selectMode) {
-            selectedIds.clear()
         }
         snapGuideState.value = null
     }
@@ -946,20 +1513,46 @@ private fun Modifier.editorPointerInput(
 
 @Composable
 private fun ObjectToolbar(
-    image: ImageObject?, selectedCount: Int, canEditText: Boolean, onAdjust: () -> Unit, onCrop: () -> Unit, onRotate: () -> Unit,
-    onDuplicate: () -> Unit, onDelete: () -> Unit, onFront: () -> Unit, onBack: () -> Unit,
-    onAlign: () -> Unit, onEditText: () -> Unit, onGroupEnlarge: () -> Unit, onGroupShrink: () -> Unit
+    image: ImageObject?,
+    hideArea: HideAreaObject?,
+    selectedCount: Int,
+    canEditText: Boolean,
+    onAdjust: () -> Unit,
+    onCrop: () -> Unit,
+    onHideStyleChange: (HideAreaStyle) -> Unit,
+    onRotate: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onFront: () -> Unit,
+    onBack: () -> Unit,
+    onAlign: () -> Unit,
+    onEditText: () -> Unit,
+    onGroupEnlarge: () -> Unit,
+    onGroupShrink: () -> Unit,
+    onFitPage: () -> Unit,
 ) {
     LazyRow(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (hideArea != null) {
+            item {
+                HideStyleChip("White", hideArea.style == HideAreaStyle.White) { onHideStyleChange(HideAreaStyle.White) }
+            }
+            item {
+                HideStyleChip("Black", hideArea.style == HideAreaStyle.Black) { onHideStyleChange(HideAreaStyle.Black) }
+            }
+            item {
+                HideStyleChip("Blur", hideArea.style == HideAreaStyle.PixelBlur) { onHideStyleChange(HideAreaStyle.PixelBlur) }
+            }
+        }
         item { SmallTool("Duplicate", Icons.Default.ContentCopy, onDuplicate) }
-        item { SmallTool("Rotate", Icons.Default.RotateRight, onRotate) }
+        item { SmallTool("Rotate", Icons.AutoMirrored.Filled.RotateRight, onRotate) }
+        if (selectedCount == 1) item { SmallTool("Fit page", Icons.Default.Fullscreen, onFitPage) }
         if (image != null) {
             item { SmallTool("Adjust", Icons.Default.Tune, onAdjust) }
             item { SmallTool("Crop", Icons.Default.Crop, onCrop) }
         }
         if (selectedCount == 1 && canEditText) item { SmallTool("Edit text", Icons.Default.Edit, onEditText) }
         if (selectedCount > 1) {
-            item { SmallTool("Align left", Icons.Default.AlignHorizontalLeft, onAlign) }
+            item { SmallTool("Align left", Icons.AutoMirrored.Filled.AlignHorizontalLeft, onAlign) }
             item { SmallTool("Group −", Icons.Default.Remove, onGroupShrink) }
             item { SmallTool("Group +", Icons.Default.Add, onGroupEnlarge) }
         }
@@ -970,6 +1563,17 @@ private fun ObjectToolbar(
 }
 
 @Composable
+private fun HideStyleChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+        leadingIcon = if (selected) { { Icon(Icons.Default.Check, null, Modifier.size(14.dp)) } } else null,
+        modifier = Modifier.height(38.dp),
+    )
+}
+
+@Composable
 private fun SmallTool(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp), modifier = Modifier.height(38.dp)) {
         Icon(icon, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(label, style = MaterialTheme.typography.labelSmall)
@@ -977,57 +1581,94 @@ private fun SmallTool(label: String, icon: androidx.compose.ui.graphics.vector.I
 }
 
 @Composable
-private fun CropEditorDialog(image: ImageObject, onCancel: () -> Unit, onApply: (CropRect) -> Unit) {
+private fun CropEditorOverlay(
+    image: ImageObject,
+    onCancel: () -> Unit,
+    onApply: (CropRect) -> Unit,
+) {
+    BackHandler(onBack = onCancel)
     var crop by remember(image.id) { mutableStateOf(image.crop.constrained()) }
-    var freeAspect by remember(image.id) { mutableStateOf(false) }
-    var lockedAspect by remember(image.id) {
-        mutableFloatStateOf(cropWidthAspect(crop, image.sourceWidth, image.sourceHeight))
-    }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Crop image") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Drag inside the frame to move it. Drag a handle to resize. The source image remains untouched.", style = MaterialTheme.typography.bodySmall)
-                CropPreview(
-                    image = image, crop = crop, freeAspect = freeAspect, lockedAspect = lockedAspect,
-                    onCropChange = { crop = it },
-                    modifier = Modifier.fillMaxWidth().height(230.dp).padding(top = 10.dp, bottom = 6.dp)
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Enable Free Aspect Ratio", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = freeAspect, onCheckedChange = { enabled ->
-                        if (!enabled) lockedAspect = cropWidthAspect(crop, image.sourceWidth, image.sourceHeight)
-                        freeAspect = enabled
-                    })
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color(0xFF0E1015),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("crop_cancel_button"),
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close crop", tint = Color.White)
                 }
-                Text(if (freeAspect) "Crop width and height adjust independently." else "Crop keeps a ${"%.2f".format(lockedAspect)}:1 source ratio.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = {
-                    crop = CropRect()
-                    if (!freeAspect) lockedAspect = image.sourceWidth.toFloat() / image.sourceHeight.coerceAtLeast(1)
-                }) { Text("Reset crop") }
+                Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(
+                        "Crop image",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
+                    Text(
+                        "Drag edges or corners freely",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF9EA5B5),
+                    )
+                }
+                TextButton(
+                    onClick = { crop = CropRect() },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("crop_reset_button"),
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Reset")
+                }
+                Spacer(Modifier.width(4.dp))
+                Button(
+                    onClick = { onApply(crop.constrained()) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("crop_apply_button"),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text("Apply crop")
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = { onApply(crop.constrained()) }) { Text("Apply crop") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } }
-    )
-}
 
-private fun cropWidthAspect(crop: CropRect, sourceWidth: Int, sourceHeight: Int): Float =
-    crop.pixelBounds(sourceWidth, sourceHeight).aspectRatio
+            CropPreview(
+                image = image,
+                crop = crop,
+                onCropChange = { crop = it },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
 
 @Composable
 private fun CropPreview(
     image: ImageObject,
     crop: CropRect,
-    freeAspect: Boolean,
-    lockedAspect: Float,
     onCropChange: (CropRect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bitmap by produceState<Bitmap?>(initialValue = null, key1 = listOf(image.assetPath, image.sourcePdfPageIndex)) {
-        val source = withContext(Dispatchers.IO) { EditableImageAssetStore.decode(image, 900) }
-        value = source?.let { ImageProcessingEngine.processBitmap(it, maxDimension = 900) }
+        val source = withContext(Dispatchers.IO) { EditableImageAssetStore.decode(image, 1400) }
+        value = source?.let { ImageProcessingEngine.processBitmap(it, maxDimension = 1400) }
     }
     val latestCrop by rememberUpdatedState(crop)
     val dragStartState = remember(image.id) { mutableStateOf<CropRect?>(null) }
@@ -1035,12 +1676,12 @@ private fun CropPreview(
     val dragHandleState = remember(image.id) { mutableStateOf(CropResizeHandle.Move) }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val sourceAspect = image.sourceWidth.toFloat() / image.sourceHeight.coerceAtLeast(1)
-        val previewWidth = min(maxWidth.value, maxHeight.value * sourceAspect)
-        val previewHeight = previewWidth / sourceAspect
+        val previewWidth = min(maxWidth.value, maxHeight.value * sourceAspect).coerceAtLeast(1f)
+        val previewHeight = (previewWidth / sourceAspect).coerceAtLeast(1f)
         Box(
             Modifier.width(previewWidth.dp).height(previewHeight.dp)
-                .clip(RoundedCornerShape(6.dp)).background(Color.White)
-                .pointerInput(image.id, freeAspect, lockedAspect, previewWidth, previewHeight) {
+                .clip(RoundedCornerShape(8.dp)).background(Color.White)
+                .pointerInput(image.id, previewWidth, previewHeight) {
                     detectDragGestures(
                         onDragStart = { startPx ->
                             val currentCrop = latestCrop.constrained()
@@ -1065,17 +1706,21 @@ private fun CropPreview(
                             val inside = startPx.x in left..right && startPx.y in top..bottom
                             dragStartState.value = currentCrop
                             dragTotalState.value = Offset.Zero
-                            dragHandleState.value = if (inside && (nearest.first - startPx).getDistance() > 30.dp.toPx()) CropResizeHandle.Move else nearest.second
+                            dragHandleState.value = if (inside && (nearest.first - startPx).getDistance() > 32.dp.toPx()) CropResizeHandle.Move else nearest.second
                         },
                     ) { change, delta ->
                         change.consume()
                         dragTotalState.value += delta
                         val start = dragStartState.value ?: latestCrop
                         val adjusted = resizeCrop(
-                            start, dragHandleState.value,
-                            dragTotalState.value.x / size.width, dragTotalState.value.y / size.height,
-                            image.sourceWidth, image.sourceHeight,
-                            freeAspect, lockedAspect,
+                            start = start,
+                            handle = dragHandleState.value,
+                            deltaX = dragTotalState.value.x / size.width,
+                            deltaY = dragTotalState.value.y / size.height,
+                            sourceWidth = image.sourceWidth,
+                            sourceHeight = image.sourceHeight,
+                            freeAspect = true,
+                            lockedAspect = 1f,
                         )
                         onCropChange(adjusted)
                     }
@@ -1088,56 +1733,185 @@ private fun CropPreview(
                 val t = bounds.top.toFloat() / image.sourceHeight * size.height
                 val r = bounds.right.toFloat() / image.sourceWidth * size.width
                 val b = bounds.bottom.toFloat() / image.sourceHeight * size.height
-                val shade = Color(0x99000000)
+                val shade = Color(0x9E000000)
                 drawRect(shade, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, t))
                 drawRect(shade, Offset(0f, t), androidx.compose.ui.geometry.Size(l, b - t))
                 drawRect(shade, Offset(r, t), androidx.compose.ui.geometry.Size(size.width - r, b - t))
                 drawRect(shade, Offset(0f, b), androidx.compose.ui.geometry.Size(size.width, size.height - b))
+                val thirdW = (r - l) / 3f
+                val thirdH = (b - t) / 3f
+                val gridColor = Color(0x44FFFFFF)
+                drawLine(gridColor, Offset(l + thirdW, t), Offset(l + thirdW, b), 1.dp.toPx())
+                drawLine(gridColor, Offset(l + thirdW * 2f, t), Offset(l + thirdW * 2f, b), 1.dp.toPx())
+                drawLine(gridColor, Offset(l, t + thirdH), Offset(r, t + thirdH), 1.dp.toPx())
+                drawLine(gridColor, Offset(l, t + thirdH * 2f), Offset(r, t + thirdH * 2f), 1.dp.toPx())
                 drawRect(Color(0xFFB6C7FF), Offset(l, t), androidx.compose.ui.geometry.Size(r - l, b - t), style = Stroke(2.dp.toPx()))
-                val handleRadius = 6.dp.toPx()
+                val handleRadius = 7.dp.toPx()
                 val handles = listOf(
                     Offset(l, t), Offset(r, t), Offset(l, b), Offset(r, b),
                     Offset(l, (t + b) / 2), Offset(r, (t + b) / 2),
                     Offset((l + r) / 2, t), Offset((l + r) / 2, b),
                 )
-                handles.forEach { drawCircle(Color.White, handleRadius, it); drawCircle(Color(0xFF394B78), handleRadius, it, style = Stroke(1.dp.toPx())) }
+                handles.forEach {
+                    drawCircle(Color.White, handleRadius, it)
+                    drawCircle(Color(0xFF28375D), handleRadius, it, style = Stroke(1.5.dp.toPx()))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TextEditorDialog(text: TextObject, onCancel: () -> Unit, onApply: (TextObject) -> Unit) {
-    var content by remember(text.id) { mutableStateOf(text.text) }
-    var fontSize by remember(text.id) { mutableFloatStateOf(text.fontSizeSp) }
-    var color by remember(text.id) { mutableLongStateOf(text.colorArgb) }
-    var alignment by remember(text.id) { mutableStateOf(text.alignment) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Edit text box") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                BasicTextField(content, onValueChange = { content = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp).background(Color(0xFF292D35), RoundedCornerShape(8.dp)).padding(12.dp), textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp))
-                Text("Font size · ${fontSize.roundToInt()} sp", modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium)
-                Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 8f..48f)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Alignment", style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = { alignment = TextAlignment.Start }) { Text("Left") }
-                    TextButton(onClick = { alignment = TextAlignment.Center }) { Text("Center") }
-                    TextButton(onClick = { alignment = TextAlignment.End }) { Text("Right") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(0xFF202124L, 0xFF1D4ED8L, 0xFFB91C1CL, 0xFF15803DL).forEach { swatch ->
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(swatch.toInt())).clickable { color = swatch }.then(if (color == swatch) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier))
+private fun CompactTextEditorBar(
+    text: TextObject,
+    onChange: (TextObject) -> Unit,
+    onCancel: () -> Unit,
+    onDone: () -> Unit,
+) {
+    BackHandler(onBack = onCancel)
+    val focusRequester = remember(text.id) { FocusRequester() }
+    LaunchedEffect(text.id) { focusRequester.requestFocus() }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp, max = 76.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (text.text.isEmpty()) {
+                        Text(
+                            text = "Type text...",
+                            style = TextStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), fontSize = 15.sp),
+                        )
                     }
-                    Text("Color", style = MaterialTheme.typography.labelSmall)
+                    BasicTextField(
+                        value = text.text,
+                        onValueChange = { onChange(text.copy(text = it)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .testTag("text_editor_input"),
+                        textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    )
+                }
+                IconButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("text_editor_cancel"),
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Cancel text edit")
+                }
+                Button(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("text_editor_done"),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text("Done")
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onApply(text.copy(text = content, fontSizeSp = fontSize, colorArgb = color, alignment = alignment)) }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } }
-    )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val alignments = listOf(
+                        Triple(TextAlignment.Start, Icons.AutoMirrored.Filled.FormatAlignLeft, "Align left"),
+                        Triple(TextAlignment.Center, Icons.Default.FormatAlignCenter, "Align center"),
+                        Triple(TextAlignment.End, Icons.AutoMirrored.Filled.FormatAlignRight, "Align right"),
+                    )
+                    alignments.forEach { (value, icon, desc) ->
+                        val active = text.alignment == value
+                        IconButton(
+                            onClick = { onChange(text.copy(alignment = value)) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent),
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = desc,
+                                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(0xFF202124L, 0xFF1D4ED8L, 0xFFB91C1CL, 0xFF15803DL).forEach { swatch ->
+                        val selectedSwatch = text.colorArgb == swatch
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable { onChange(text.copy(colorArgb = swatch)) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(swatch.toInt()))
+                                    .border(
+                                        width = if (selectedSwatch) 2.dp else 1.dp,
+                                        color = if (selectedSwatch) MaterialTheme.colorScheme.primary else Color(0x44FFFFFF),
+                                        shape = CircleShape,
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${text.fontSizeSp.roundToInt()} sp",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.width(44.dp),
+                )
+                Slider(
+                    value = text.fontSizeSp.coerceIn(8f, 48f),
+                    onValueChange = { onChange(text.copy(fontSizeSp = it)) },
+                    valueRange = 8f..48f,
+                    modifier = Modifier.weight(1f).height(28.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

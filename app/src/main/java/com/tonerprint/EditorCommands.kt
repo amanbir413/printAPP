@@ -61,15 +61,18 @@ internal object EditorCommands {
         val normalized = crop.constrained()
         val bounds = normalized.pixelBounds(image.sourceWidth, image.sourceHeight)
         val aspect = bounds.aspectRatio.coerceAtLeast(.001f)
+        val quarterTurn = kotlin.math.abs((normalizeDegrees(image.rotationDegrees) % 180f) - 90f) < 1f
+        val maxW = if (quarterTurn) pageHeightMm else pageWidthMm
+        val maxH = if (quarterTurn) pageWidthMm else pageHeightMm
         var width = image.widthMm
         var height = width / aspect
-        val fit = minOf(1f, pageWidthMm / width.coerceAtLeast(.001f), pageHeightMm / height.coerceAtLeast(.001f))
+        val fit = minOf(1f, maxW / width.coerceAtLeast(.001f), maxH / height.coerceAtLeast(.001f))
         width *= fit
         height *= fit
         return image.copy(
             crop = normalized,
-            xMm = clampObjectOrigin(image.xMm, pageWidthMm, width),
-            yMm = clampObjectOrigin(image.yMm, pageHeightMm, height),
+            xMm = clampRotatedObjectOrigin(image.xMm, pageWidthMm, width, height, image.rotationDegrees, horizontal = true),
+            yMm = clampRotatedObjectOrigin(image.yMm, pageHeightMm, width, height, image.rotationDegrees, horizontal = false),
             widthMm = width,
             heightMm = height,
         )
@@ -84,8 +87,17 @@ internal object EditorCommands {
         val page = document.pages.getOrNull(pageIndex) ?: return emptyList()
         val copies = page.objects.filter { it.id in selectedIds }.map { obj ->
             when (obj) {
-                is ImageObject -> obj.copy(id = UUID.randomUUID().toString(), xMm = clampObjectOrigin(obj.xMm + 8, pageWidthMm, obj.widthMm), yMm = clampObjectOrigin(obj.yMm + 8, pageHeightMm, obj.heightMm))
+                is ImageObject -> obj.copy(
+                    id = UUID.randomUUID().toString(),
+                    xMm = clampRotatedObjectOrigin(obj.xMm + 8, pageWidthMm, obj.widthMm, obj.heightMm, obj.rotationDegrees, horizontal = true),
+                    yMm = clampRotatedObjectOrigin(obj.yMm + 8, pageHeightMm, obj.widthMm, obj.heightMm, obj.rotationDegrees, horizontal = false),
+                )
                 is TextObject -> obj.copy(id = UUID.randomUUID().toString(), xMm = obj.xMm + 8, yMm = obj.yMm + 8)
+                is HideAreaObject -> obj.copy(
+                    id = UUID.randomUUID().toString(),
+                    xMm = clampRotatedObjectOrigin(obj.xMm + 8, pageWidthMm, obj.widthMm, obj.heightMm, obj.rotationDegrees, horizontal = true),
+                    yMm = clampRotatedObjectOrigin(obj.yMm + 8, pageHeightMm, obj.widthMm, obj.heightMm, obj.rotationDegrees, horizontal = false),
+                )
             }
         }
         if (copies.isNotEmpty()) {
@@ -128,13 +140,57 @@ internal object EditorCommands {
         val centerY = selected.map { it.yMm + it.heightMm / 2 }.average().toFloat()
         val before = document.snapshot()
         selected.forEach { obj ->
-            val width = (obj.widthMm * factor).coerceIn(8f, pageWidthMm)
-            val height = (obj.heightMm * factor).coerceIn(8f, pageHeightMm)
-            val x = clampObjectOrigin(centerX + (obj.xMm + obj.widthMm / 2 - centerX) * factor - width / 2, pageWidthMm, width)
-            val y = clampObjectOrigin(centerY + (obj.yMm + obj.heightMm / 2 - centerY) * factor - height / 2, pageHeightMm, height)
+            val quarterTurn = kotlin.math.abs((normalizeDegrees(obj.rotationDegrees) % 180f) - 90f) < 1f
+            val maxW = if (quarterTurn) pageHeightMm else pageWidthMm
+            val maxH = if (quarterTurn) pageWidthMm else pageHeightMm
+            val width = (obj.widthMm * factor).coerceIn(8f, maxW)
+            val height = (obj.heightMm * factor).coerceIn(8f, maxH)
+            val x = clampRotatedObjectOrigin(centerX + (obj.xMm + obj.widthMm / 2 - centerX) * factor - width / 2, pageWidthMm, width, height, obj.rotationDegrees, horizontal = true)
+            val y = clampRotatedObjectOrigin(centerY + (obj.yMm + obj.heightMm / 2 - centerY) * factor - height / 2, pageHeightMm, width, height, obj.rotationDegrees, horizontal = false)
             document.updateObject(pageIndex, obj.id) { it.withBounds(x = x, y = y, width = width, height = height) }
         }
         document.record(before)
+    }
+
+    fun fitToPage(
+        document: EditorDocument,
+        pageIndex: Int,
+        objectId: String,
+        pageWidthMm: Float = A4_WIDTH_MM,
+        pageHeightMm: Float = A4_HEIGHT_MM,
+    ) {
+        val obj = document.pages.getOrNull(pageIndex)?.objects?.firstOrNull { it.id == objectId } ?: return
+        val before = document.snapshot()
+        val (maxW, maxH) = maxRotatedDimensionsMm(obj.rotationDegrees, pageWidthMm, pageHeightMm)
+        val updated = if (obj is HideAreaObject) {
+            obj.withBounds(
+                x = clampRotatedObjectOrigin(0f, pageWidthMm, maxW, maxH, obj.rotationDegrees, horizontal = true),
+                y = clampRotatedObjectOrigin(0f, pageHeightMm, maxW, maxH, obj.rotationDegrees, horizontal = false),
+                width = maxW,
+                height = maxH,
+            )
+        } else {
+            val aspect = if (obj is ImageObject) {
+                obj.crop.pixelBounds(obj.sourceWidth, obj.sourceHeight).aspectRatio.coerceAtLeast(.001f)
+            } else {
+                (obj.widthMm / obj.heightMm.coerceAtLeast(.01f)).coerceAtLeast(.01f)
+            }
+            val scaleW = maxW
+            val scaleH = scaleW / aspect
+            val (w, h) = if (scaleH <= maxH) {
+                scaleW to scaleH
+            } else {
+                (maxH * aspect).coerceAtMost(maxW) to maxH
+            }
+            obj.withBounds(
+                x = clampRotatedObjectOrigin((pageWidthMm - w) / 2f, pageWidthMm, w, h, obj.rotationDegrees, horizontal = true),
+                y = clampRotatedObjectOrigin((pageHeightMm - h) / 2f, pageHeightMm, w, h, obj.rotationDegrees, horizontal = false),
+                width = w,
+                height = h,
+            )
+        }
+        document.updateObject(pageIndex, objectId) { updated }
+        if (before != document.snapshot()) document.record(before)
     }
 
     fun mutateSelected(document: EditorDocument, pageIndex: Int, selectedIds: Collection<String>, transform: (EditableObject) -> EditableObject) {
@@ -152,4 +208,5 @@ internal fun EditableObject.withBounds(
 ): EditableObject = when (this) {
     is ImageObject -> copy(xMm = x, yMm = y, widthMm = width, heightMm = height, rotationDegrees = rotation)
     is TextObject -> copy(xMm = x, yMm = y, widthMm = width, heightMm = height, rotationDegrees = rotation)
+    is HideAreaObject -> copy(xMm = x, yMm = y, widthMm = width, heightMm = height, rotationDegrees = rotation)
 }

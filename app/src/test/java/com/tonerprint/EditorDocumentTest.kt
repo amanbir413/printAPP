@@ -150,7 +150,7 @@ class EditorDocumentTest {
         assertFalse(document.canUndo)
     }
 
-    @Test fun fivePagePdfObjectImportMapsEveryPageInOrderWithoutStackingAndFitsLandscape() {
+    @Test fun fivePagePdfObjectImportMapsEveryPageInOrderWithoutStackingAndAutoRotatesLandscape() {
         val dimensions = listOf(595 to 842, 842 to 595, 600 to 900, 900 to 600, 700 to 700)
         val document = EditorDocument()
         document.replaceWithPdfObjects("private/pdf-objects/five.pdf", dimensions, "Five pages")
@@ -167,7 +167,14 @@ class EditorDocumentTest {
             assertEquals(A4_WIDTH_MM / 2f, obj.xMm + obj.widthMm / 2f, .0001f)
             assertEquals(A4_HEIGHT_MM / 2f, obj.yMm + obj.heightMm / 2f, .0001f)
             if (index != 0) assertEquals(obj.sourceWidth.toFloat() / obj.sourceHeight, obj.widthMm / obj.heightMm, .002f)
-            assertTrue(obj.widthMm <= A4_WIDTH_MM && obj.heightMm <= A4_HEIGHT_MM)
+            val isLandscape = dimensions[index].first > dimensions[index].second
+            if (isLandscape) {
+                assertEquals(90f, obj.rotationDegrees, .001f)
+                assertTrue(obj.widthMm <= A4_HEIGHT_MM && obj.heightMm <= A4_WIDTH_MM)
+            } else {
+                assertEquals(0f, obj.rotationDegrees, .001f)
+                assertTrue(obj.widthMm <= A4_WIDTH_MM && obj.heightMm <= A4_HEIGHT_MM)
+            }
         }
         assertNotEquals(pages[0].objects.single(), pages[1].objects.single())
         assertTrue((pages[1].objects.single() as ImageObject).widthMm > (pages[1].objects.single() as ImageObject).heightMm)
@@ -178,13 +185,17 @@ class EditorDocumentTest {
         assertTrue(runCatching { createPdfObjectPages("private/source.pdf", listOf(600 to 0, 600 to 800)) }.isFailure)
     }
 
-    @Test fun a4PdfObjectsFillWorkspaceAndClampTinyNegativeMaximumToZero() {
+    @Test fun a4PdfObjectsFillWorkspaceEvenWhenLandscapeRotatesToPortrait() {
         val portrait = createPdfObjectPages("p.pdf", listOf(210 to 297)).single().objects.single()
         assertEquals(0f, portrait.xMm); assertEquals(0f, portrait.yMm)
         assertEquals(210f, portrait.widthMm); assertEquals(297f, portrait.heightMm)
+        assertEquals(0f, portrait.rotationDegrees)
         val landscape = createPdfObjectPages("l.pdf", listOf(297 to 210)).single().objects.single()
-        assertEquals(297f / 210f, landscape.widthMm / landscape.heightMm, .0001f)
-        assertTrue(landscape.widthMm <= A4_WIDTH_MM && landscape.heightMm <= A4_HEIGHT_MM)
+        assertEquals(90f, landscape.rotationDegrees)
+        assertEquals(297f, landscape.widthMm, .001f)
+        assertEquals(210f, landscape.heightMm, .001f)
+        assertEquals(A4_WIDTH_MM / 2f, landscape.xMm + landscape.widthMm / 2f, .001f)
+        assertEquals(A4_HEIGHT_MM / 2f, landscape.yMm + landscape.heightMm / 2f, .001f)
         assertEquals(0f, clampObjectOrigin(0f, 210f, 210.000015258789f))
         assertEquals(0f, clampObjectOrigin(5f, 210f, 211f))
         assertEquals(0f, clampObjectOrigin(Float.NaN, 210f, 210f))
@@ -422,6 +433,111 @@ class EditorDocumentTest {
         val moved = resizeCrop(initial, CropResizeHandle.Move, .2f, -.05f, 1200, 800, true, aspect)
         assertEquals(.3f, moved.left, .001f)
         assertEquals(.05f, moved.top, .001f)
+    }
+
+    @Test fun restoreSnapshotDiscardsLiveTextDraftWithoutPollutingHistory() {
+        val document = EditorDocument()
+        val before = document.snapshot()
+        val draft = TextObject(id = "draft-1", text = "", xMm = 30f, yMm = 35f)
+        document.updatePage(0) { it.copy(objects = it.objects + draft) }
+        document.updateObject(0, "draft-1") { (it as TextObject).copy(text = "Typed draft") }
+        assertEquals(1, document.pages[0].objects.size)
+
+        document.restoreSnapshot(before)
+        assertTrue(document.pages[0].objects.isEmpty())
+        assertFalse(document.canUndo)
+        assertFalse(document.canRedo)
+    }
+
+    @Test fun pageNumberHeaderFooterHideAreaAndDrawStrokesSupportUndoRedoAndDynamicRenumbering() {
+        val document = EditorDocument()
+        document.pages.add(PageModel(headerText = "Draft"))
+        document.pages.add(PageModel())
+        document.updatePageNumbers(PageNumberConfig(enabled = true, vertical = VerticalPlacement.Top, horizontal = HorizontalPlacement.Right))
+        assertTrue(document.pageNumberConfig.enabled)
+
+        // Delete middle page and verify dynamic renumbering updates remaining pages 1..2 automatically
+        document.pages.removeAt(1)
+        val page2Overlays = resolvePageOverlayTextObjects(document.pages[1], 2, document.pageNumberConfig)
+        assertEquals("2", page2Overlays.single { it.id == "__overlay_pagenum" }.text)
+
+        val hide = HideAreaObject(xMm = 20f, yMm = 30f, widthMm = 50f, heightMm = 18f, style = HideAreaStyle.White)
+        document.addObject(0, hide)
+        val beforeStyle = document.snapshot()
+        document.updateObject(0, hide.id) { (it as HideAreaObject).copy(style = HideAreaStyle.PixelBlur) }
+        document.record(beforeStyle)
+        assertEquals(HideAreaStyle.PixelBlur, (document.pages[0].objects.single() as HideAreaObject).style)
+        document.undo()
+        assertEquals(HideAreaStyle.White, (document.pages[0].objects.single() as HideAreaObject).style)
+
+        val beforeStroke = document.snapshot()
+        val stroke = DrawStroke(tool = StrokeTool.Highlighter, thicknessMm = 6f, points = listOf(StrokePoint(10f, 10f), StrokePoint(80f, 10f)))
+        document.updatePage(0) { it.copy(strokes = it.strokes + stroke) }
+        document.record(beforeStroke)
+        assertEquals(1, document.pages[0].strokes.size)
+        document.undo()
+        assertTrue(document.pages[0].strokes.isEmpty())
+    }
+
+    @Test fun rotatedLandscapeObjectCanGrowToFullPageManuallyAndViaFitToPage() {
+        val document = EditorDocument()
+        // Simulated landscape PDF page rotated 90 degrees onto portrait 210x297 A4 sheet, initially partial size
+        val initial = ImageObject(
+            id = "landscape-pdf",
+            assetPath = "private/pdf-objects/landscape.pdf",
+            sourceWidth = 842,
+            sourceHeight = 595,
+            xMm = 15f,
+            yMm = 60f,
+            widthMm = 180f,
+            heightMm = 127.2f,
+            rotationDegrees = 90f,
+            sourcePdfPageIndex = 0,
+        )
+        document.addObject(0, initial)
+
+        // Pinch scale must allow growing toward full 297x210 instead of clamping by 210/297
+        val scale = computePinchObjectScale(initial, zoomFactor = 1.25f, pageWidthMm = A4_WIDTH_MM, pageHeightMm = A4_HEIGHT_MM)
+        assertEquals(1.25f, scale, 0.001f)
+
+        // Dragging bottom-right resize handle on a 90-deg rotated object along page +Y expands local width
+        val resized = resizeEditableObjectWithHandle(
+            resizeStart = initial,
+            totalDeltaMm = Offset(0f, 60f),
+            pageWidthMm = A4_WIDTH_MM,
+            pageHeightMm = A4_HEIGHT_MM,
+        )
+        assertTrue(resized.widthMm > 235f)
+        assertTrue(resized.heightMm > 165f && resized.heightMm <= A4_WIDTH_MM + 0.01f)
+
+        // Fit-to-page maximizes cleanly to fill 297x210 inside the 210x297 sheet and supports undo
+        EditorCommands.fitToPage(document, 0, initial.id, A4_WIDTH_MM, A4_HEIGHT_MM)
+        val maximized = document.pages[0].objects.single() as ImageObject
+        assertEquals(297f, maximized.widthMm, 0.05f)
+        assertEquals(210f, maximized.heightMm, 0.5f)
+        assertEquals(A4_WIDTH_MM / 2f, maximized.xMm + maximized.widthMm / 2f, 0.05f)
+        assertEquals(A4_HEIGHT_MM / 2f, maximized.yMm + maximized.heightMm / 2f, 0.05f)
+
+        document.undo()
+        assertEquals(initial, document.pages[0].objects.single())
+    }
+
+    @Test fun watermarkConfigAppliesAndRestoresCleanlyThroughUndoRedo() {
+        val document = EditorDocument()
+        document.pages.add(PageModel())
+        val wm = WatermarkConfig(enabled = true, text = "CONFIDENTIAL", opacityPercent = 20, fontSizePt = 56f, rotationDegrees = -45f)
+
+        val before = document.snapshot()
+        document.pages.indices.forEach { idx ->
+            document.updatePage(idx) { it.copy(watermark = wm) }
+        }
+        document.record(before)
+
+        assertTrue(document.pages.all { it.watermark == wm && it.watermark?.isActive == true })
+        document.undo()
+        assertTrue(document.pages.all { it.watermark == null })
+        document.redo()
+        assertTrue(document.pages.all { it.watermark?.text == "CONFIDENTIAL" })
     }
 
     private fun cropWidthAspectForTest(crop: CropRect, width: Int, height: Int) = crop.pixelBounds(width, height).aspectRatio

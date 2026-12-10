@@ -167,6 +167,68 @@ fun hitTestResizeHandle(objects: List<EditableObject>, selectedIds: Set<String>,
             local.y in (obj.heightMm - radiusMm)..(obj.heightMm + radiusMm)
     }
 
+internal fun maxRotatedDimensionsMm(
+    rotationDegrees: Float,
+    pageWidthMm: Float,
+    pageHeightMm: Float,
+): Pair<Float, Float> {
+    val modRot = ((rotationDegrees % 180f) + 180f) % 180f
+    val quarterTurn = abs(modRot - 90f) < 45f
+    return if (quarterTurn) pageHeightMm to pageWidthMm else pageWidthMm to pageHeightMm
+}
+
+internal fun computePinchObjectScale(
+    member: EditableObject,
+    zoomFactor: Float,
+    pageWidthMm: Float,
+    pageHeightMm: Float,
+): Float {
+    val (maxW, maxH) = maxRotatedDimensionsMm(member.rotationDegrees, pageWidthMm, pageHeightMm)
+    val maxScale = minOf(
+        maxW / member.widthMm.coerceAtLeast(1f),
+        maxH / member.heightMm.coerceAtLeast(1f),
+    ).coerceAtLeast(1f)
+    return zoomFactor.coerceAtMost(maxScale)
+}
+
+internal fun resizeEditableObjectWithHandle(
+    resizeStart: EditableObject,
+    totalDeltaMm: Offset,
+    pageWidthMm: Float,
+    pageHeightMm: Float,
+): EditableObject {
+    val radians = Math.toRadians(resizeStart.rotationDegrees.toDouble())
+    val localDx = totalDeltaMm.x * cos(radians).toFloat() + totalDeltaMm.y * sin(radians).toFloat()
+    val localDy = -totalDeltaMm.x * sin(radians).toFloat() + totalDeltaMm.y * cos(radians).toFloat()
+    val (maxW, maxH) = maxRotatedDimensionsMm(resizeStart.rotationDegrees, pageWidthMm, pageHeightMm)
+    val width: Float
+    val height: Float
+    if (resizeStart is HideAreaObject) {
+        width = (resizeStart.widthMm + localDx).coerceIn(8f, maxW)
+        height = (resizeStart.heightMm + localDy).coerceIn(6f, maxH)
+    } else {
+        val aspect = (resizeStart.widthMm / resizeStart.heightMm.coerceAtLeast(.01f)).coerceAtLeast(.01f)
+        val dxRatio = localDx / resizeStart.widthMm.coerceAtLeast(1f)
+        val dyRatio = localDy / resizeStart.heightMm.coerceAtLeast(1f)
+        val factor = if (abs(dxRatio) >= abs(dyRatio)) 1f + dxRatio else 1f + dyRatio
+        var w = (resizeStart.widthMm * factor).coerceIn(12f, maxW)
+        var h = w / aspect
+        if (h > maxH) {
+            h = maxH
+            w = (h * aspect).coerceAtMost(maxW)
+        }
+        width = w
+        height = h
+    }
+    return resizeStart.withBounds(
+        x = clampRotatedObjectOrigin(resizeStart.xMm, pageWidthMm, width, height, resizeStart.rotationDegrees, horizontal = true),
+        y = clampRotatedObjectOrigin(resizeStart.yMm, pageHeightMm, width, height, resizeStart.rotationDegrees, horizontal = false),
+        width = width,
+        height = height,
+    )
+}
+
+
 fun rotationDeltaDegrees(previous: Offset, current: Offset): Float {
     val oldAngle = Math.toDegrees(atan2(previous.y.toDouble(), previous.x.toDouble()))
     val newAngle = Math.toDegrees(atan2(current.y.toDouble(), current.x.toDouble()))

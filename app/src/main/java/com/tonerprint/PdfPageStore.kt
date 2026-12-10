@@ -67,7 +67,7 @@ internal object PdfPageStore {
         val rendered = openRenderer(file).use { renderer ->
             renderer.openPage(pageIndex).use { page ->
                 val width = targetWidth.coerceAtLeast(1)
-                val height = (width * page.height.toFloat() / page.width).toInt().coerceAtLeast(1)
+                val height = (width * page.height.toFloat() / page.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
                 Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -82,7 +82,7 @@ internal object PdfPageStore {
     fun renderForPrint(file: File, pageIndex: Int, targetWidth: Int): Bitmap = openRenderer(file).use { renderer ->
         renderer.openPage(pageIndex).use { page ->
             val width = targetWidth.coerceAtLeast(1)
-            val height = (width * page.height.toFloat() / page.width).toInt().coerceAtLeast(1)
+            val height = (width * page.height.toFloat() / page.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
                 bitmap.eraseColor(Color.WHITE)
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
@@ -90,6 +90,35 @@ internal object PdfPageStore {
         }
     }
 
-    private fun openRenderer(file: File): PdfRenderer =
+    /** Renders only the cropped PDF sub-region directly at target print pixel resolution. */
+    fun renderRegionForPrint(
+        file: File,
+        pageIndex: Int,
+        crop: CropRect,
+        targetWidthPx: Int,
+        targetHeightPx: Int,
+        maxDimension: Int = 6000,
+    ): Bitmap = openRenderer(file).use { renderer ->
+        renderer.openPage(pageIndex).use { page ->
+            val constrained = crop.constrained()
+            val scale = minOf(1f, maxDimension.toFloat() / maxOf(targetWidthPx, targetHeightPx).coerceAtLeast(1))
+            val width = (targetWidthPx * scale).toInt().coerceAtLeast(1)
+            val height = (targetHeightPx * scale).toInt().coerceAtLeast(1)
+            val pageW = page.width.coerceAtLeast(1).toFloat()
+            val pageH = page.height.coerceAtLeast(1).toFloat()
+            val cropW = (constrained.right - constrained.left).coerceAtLeast(0.001f) * pageW
+            val cropH = (constrained.bottom - constrained.top).coerceAtLeast(0.001f) * pageH
+            val matrix = android.graphics.Matrix().apply {
+                setScale(width / cropW, height / cropH)
+                postTranslate(-constrained.left * pageW * (width / cropW), -constrained.top * pageH * (height / cropH))
+            }
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                bitmap.eraseColor(Color.WHITE)
+                page.render(bitmap, android.graphics.Rect(0, 0, width, height), matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+            }
+        }
+    }
+
+    fun openRenderer(file: File): PdfRenderer =
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
 }

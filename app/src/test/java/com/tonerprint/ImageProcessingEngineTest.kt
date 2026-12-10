@@ -126,4 +126,22 @@ class ImageProcessingEngineTest {
         assertFalse(applyToAllPagesAllowed(ProcessingTarget.Regions))
         assertFalse(applyToAllPagesAllowed(ProcessingTarget.Image))
     }
+
+    @Test fun scanEnhanceTurnsDimPaperBackgroundPureWhiteWhileKeepingInkDark() {
+        val width = 48
+        val height = 48
+        val pixels = IntArray(width * height) { gray(175) }
+        // Draw crisp dark ink pixels in the center
+        for (y in 20..24) {
+            for (x in 16..32) {
+                pixels[y * width + x] = gray(38)
+            }
+        }
+        val enhanced = ImageProcessingEngine.process(PixelFrame(width, height, pixels), ProcessingParameters(scanEnhance = true))
+        // Uneven dim paper background should snap cleanly to pure white (255)
+        assertEquals(255, value(enhanced.pixels[0]))
+        assertEquals(255, value(enhanced.pixels[width * 40 + 40]))
+        // Handwriting/ink remains sharply dark
+        assertTrue(value(enhanced.pixels[22 * width + 22]) < 25)
+    }
 }

@@ -69,7 +69,52 @@ data class TextObject(
     val alignment: TextAlignment = TextAlignment.Start
 ) : EditableObject
 
+enum class HideAreaStyle { White, Black, PixelBlur }
+
+data class HideAreaObject(
+    override val id: String = UUID.randomUUID().toString(),
+    override val xMm: Float,
+    override val yMm: Float,
+    override val widthMm: Float = 64f,
+    override val heightMm: Float = 24f,
+    override val rotationDegrees: Float = 0f,
+    val style: HideAreaStyle = HideAreaStyle.White,
+) : EditableObject
+
 enum class TextAlignment { Start, Center, End }
+
+enum class StrokeTool { Pen, Highlighter }
+
+data class StrokePoint(val xMm: Float, val yMm: Float)
+
+data class DrawStroke(
+    val id: String = UUID.randomUUID().toString(),
+    val tool: StrokeTool = StrokeTool.Pen,
+    val thicknessMm: Float = 0.9f,
+    val points: List<StrokePoint>,
+    val colorArgb: Long = 0xFF15171A,
+)
+
+enum class VerticalPlacement { Top, Bottom }
+enum class HorizontalPlacement { Left, Center, Right }
+
+data class PageNumberConfig(
+    val enabled: Boolean = false,
+    val vertical: VerticalPlacement = VerticalPlacement.Bottom,
+    val horizontal: HorizontalPlacement = HorizontalPlacement.Right,
+    val fontSizeSp: Float = 11f,
+)
+
+data class WatermarkConfig(
+    val enabled: Boolean = false,
+    val text: String = "",
+    val opacityPercent: Int = 18,
+    val fontSizePt: Float = 56f,
+    val rotationDegrees: Float = -45f,
+    val colorArgb: Long = 0xFF6B7280,
+) {
+    val isActive: Boolean get() = enabled && text.isNotBlank()
+}
 
 data class PageModel(
     val sourcePage: Int? = null,
@@ -79,6 +124,11 @@ data class PageModel(
     val regions: List<ProcessingRegion> = emptyList(),
     val pageProcessing: ProcessingParameters? = null,
     val regionProcessing: Map<String, ProcessingParameters> = emptyMap(),
+    val strokes: List<DrawStroke> = emptyList(),
+    val headerText: String = "",
+    val footerText: String = "",
+    val headerFooterFontSizeSp: Float = 11f,
+    val watermark: WatermarkConfig? = null,
 ) {
     init { require(widthMm.isFinite() && heightMm.isFinite() && widthMm > 0f && heightMm > 0f) { "Page dimensions must be finite positive millimetres." } }
 }
@@ -86,7 +136,9 @@ data class PageModel(
 data class ProcessingParameters(
     val fadePercent: Int = 0,
     val invert: Boolean = false,
+    val scanEnhance: Boolean = false,
 ) {
+    val isActive: Boolean get() = fadePercent > 0 || invert || scanEnhance
     fun reset() = ProcessingParameters()
 }
 
@@ -111,4 +163,8 @@ data class ProcessingRegion(
     ).constrained()
 }
 
-data class DocumentSnapshot(val pages: List<PageModel>, val title: String)
+data class DocumentSnapshot(
+    val pages: List<PageModel>,
+    val title: String,
+    val pageNumberConfig: PageNumberConfig = PageNumberConfig(),
+)

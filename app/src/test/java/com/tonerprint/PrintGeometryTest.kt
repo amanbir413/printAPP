@@ -29,6 +29,20 @@ class PrintGeometryTest {
     @Test fun unsupportedUnicodeTextUsesExistingRasterPathInsteadOfLosingGlyphs() {
         val hindi = PageModel(objects = listOf(TextObject(text = "नमस्ते", xMm = 10f, yMm = 10f)))
         assertEquals(true, requiresRasterPageProcessing(hindi))
+        assertEquals(true, requiresRasterPageFallback(hindi))
+    }
+
+    @Test fun nonInvertingFadeAndMultilineTextStayVectorEligibleWhileInvertUses600DpiFallback() {
+        val multiline = PageModel(
+            sourcePage = 0,
+            objects = listOf(TextObject(text = "Line 1\nLine 2\tTabbed", xMm = 12f, yMm = 20f)),
+        )
+        assertEquals(false, requiresRasterPageFallback(multiline))
+        assertEquals(false, requiresRasterPageFallback(multiline.copy(pageProcessing = ProcessingParameters(fadePercent = 40, invert = false))))
+        assertEquals(false, requiresRasterPageFallback(multiline.copy(regionProcessing = mapOf("r1" to ProcessingParameters(fadePercent = 30, invert = false)))))
+        assertEquals(true, requiresRasterPageFallback(multiline.copy(pageProcessing = ProcessingParameters(fadePercent = 0, invert = true))))
+        assertEquals(true, requiresRasterPageFallback(multiline.copy(regionProcessing = mapOf("r1" to ProcessingParameters(fadePercent = 20, invert = true)))))
+        assertEquals(PrintPagePixels(4961, 7016), printPagePixels(210f, 297f, PRINT_RASTER_DPI))
     }
 
     @Test fun croppedObjectPlacementUsesPageHeightTopOriginAndCorrectPdfCropRect() {
@@ -64,5 +78,42 @@ class PrintGeometryTest {
         assertEquals(90f, image.rotationDegrees)
         assertEquals(CropRect(.1f, .1f, .9f, .9f), image.crop)
         assertTrue(landscape.widthMm > landscape.heightMm)
+    }
+
+    @Test fun hideAreaPixelBlurAndScanEnhanceRouteThroughRasterFallbackWhileWhiteBlackStayVector() {
+        val whiteHide = PageModel(objects = listOf(HideAreaObject(xMm = 10f, yMm = 10f, style = HideAreaStyle.White)))
+        val blackHide = PageModel(objects = listOf(HideAreaObject(xMm = 10f, yMm = 10f, style = HideAreaStyle.Black)))
+        val blurHide = PageModel(objects = listOf(HideAreaObject(xMm = 10f, yMm = 10f, style = HideAreaStyle.PixelBlur)))
+        val scanEnhanced = PageModel(pageProcessing = ProcessingParameters(scanEnhance = true))
+
+        assertEquals(false, requiresRasterPageFallback(whiteHide))
+        assertEquals(false, requiresRasterPageFallback(blackHide))
+        assertEquals(true, requiresRasterPageFallback(blurHide))
+        assertEquals(true, requiresRasterPageFallback(scanEnhanced))
+    }
+
+    @Test fun resolvePageOverlayTextObjectsPlacesHeaderFooterAndPageNumbersCleanly() {
+        val page = PageModel(headerText = "Physics Notes", footerText = "Semester 2")
+        val topRight = PageNumberConfig(enabled = true, vertical = VerticalPlacement.Top, horizontal = HorizontalPlacement.Right)
+        val overlays = resolvePageOverlayTextObjects(page, 4, topRight)
+        assertEquals(3, overlays.size)
+        val header = overlays.first { it.id == "__overlay_header" }
+        val footer = overlays.first { it.id == "__overlay_footer" }
+        val pageNum = overlays.first { it.id == "__overlay_pagenum" }
+        assertEquals(TextAlignment.Center, header.alignment)
+        assertEquals(TextAlignment.Center, footer.alignment)
+        assertEquals("4", pageNum.text)
+        assertEquals(TextAlignment.End, pageNum.alignment)
+        assertTrue(footer.yMm > header.yMm)
+    }
+
+    @Test fun latinWatermarkStaysVectorEligibleWhileUnicodeWatermarkUsesRasterFallback() {
+        val latinWatermark = PageModel(watermark = WatermarkConfig(enabled = true, text = "DRAFT"))
+        val hindiWatermark = PageModel(watermark = WatermarkConfig(enabled = true, text = "नमस्ते"))
+        val blankWatermark = PageModel(watermark = WatermarkConfig(enabled = true, text = "   "))
+
+        assertEquals(false, requiresRasterPageFallback(latinWatermark))
+        assertEquals(true, requiresRasterPageFallback(hindiWatermark))
+        assertEquals(false, requiresRasterPageFallback(blankWatermark))
     }
 }

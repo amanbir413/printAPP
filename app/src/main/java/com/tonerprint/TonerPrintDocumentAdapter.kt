@@ -20,6 +20,8 @@ internal class TonerPrintDocumentAdapter(
     private val pageRotationsDegrees: List<Float> = emptyList(),
     private val requireAllPages: Boolean = false,
     private val printLabel: String = "TonerPrint.pdf",
+    private val pageNumberConfig: PageNumberConfig = PageNumberConfig(),
+    private val resolvedPageNumbers: List<Int?> = emptyList(),
 ) : PrintDocumentAdapter() {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
 
@@ -49,6 +51,10 @@ internal class TonerPrintDocumentAdapter(
                         pageRotationsDegrees = requested.map { pageRotationsDegrees.getOrNull(it) ?: 0f },
                         cancellationRequested = { cancellationSignal.isCanceled },
                         output = output,
+                        pageNumberConfig = pageNumberConfig,
+                        resolvedPageNumbers = requested.map { idx ->
+                            if (idx in resolvedPageNumbers.indices) resolvedPageNumbers[idx] else idx + 1
+                        },
                     )
                 }
                 callback.onWriteFinished(requested.map { PageRange(it, it) }.toTypedArray())
